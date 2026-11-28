@@ -123,6 +123,14 @@ round. Tests that use saved data inject disposable paths. Bash and PowerShell
 share `tests/source-suites.txt` and require each suite to exit successfully and
 print its success marker.
 
+## GitHub Actions CI
+
+CI runs on pushes to `main` and when a maintainer with write access manually
+dispatches it from a trusted branch. Run the source suite locally for pull
+requests. Keep the repository's fork workflow policy set to require approval
+for all external contributors. GitHub evaluates pull request workflows from the
+proposed merge, so a fork can propose its own workflow triggers.
+
 ## Releasing
 
 Releases are created from a clean, up-to-date `main` branch:
