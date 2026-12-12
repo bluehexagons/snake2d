@@ -1,5 +1,17 @@
 {
   "version": 1,
+  "recipes": {
+    "source-tests": {
+      "description": "Run the headless Godot source suite.",
+      "argv": ["./test.sh", "source"],
+      "requires": ["bash", "timeout"]
+    },
+    "web-export": {
+      "description": "Build the Web release export into out/html.",
+      "argv": ["./build.sh", "web"],
+      "requires": ["bash", "timeout"]
+    }
+  },
   "playtests": {
     "classic-lifecycle": {
       "argv": ["godot", "--script", "res://tests/native_playtest_test.gd"]

@@ -35,17 +35,14 @@ jobs:
       run: ./test.sh linux-export
 
     - name: Create Release Archives
-      run: |
-        mkdir -p dist
-        (cd out/html && zip -r ../../dist/snake-web.zip .)
-        (cd out/win64 && zip -r ../../dist/snake-windows.zip .)
-        (cd out/linux64 && zip -r ../../dist/snake-linux.zip .)
+      run: ./scripts/package-release.sh
 
     - name: Retain release candidates for native qualification
       uses: actions/upload-artifact@v7
       with:
         name: release-build
-        path: dist/
+        path: dist/snake-*.zip
+        if-no-files-found: error
         retention-days: 3
 
   windows-package:
@@ -60,11 +57,22 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      attestations: write
+      id-token: write
     steps:
     - uses: actions/download-artifact@v8
       with:
         name: release-build
         path: dist/
+
+    - name: Attest qualified release archives
+      uses: actions/attest@v4
+      with:
+        create-storage-record: false
+        subject-path: |
+          dist/snake-web.zip
+          dist/snake-windows.zip
+          dist/snake-linux.zip
 
     - name: Create Release
       id: create_release

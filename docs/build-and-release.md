@@ -43,6 +43,21 @@ See [Basaltwater integration](basaltwater.md) for optional CachyOS checks.
 The Linux export smoke runs from an empty temporary directory, isolates Godot's
 data through `XDG_DATA_HOME`, and requires no installed editor.
 
+### Stage release archives
+
+On Linux with `zip` installed, run these commands from the same checkout:
+
+```bash
+./build.sh all
+./test.sh linux-export
+./scripts/package-release.sh
+```
+
+The last command writes `dist/snake-web.zip`, `dist/snake-windows.zip`, and
+`dist/snake-linux.zip` with the game files at the root of each archive. Use the
+exports from the current build. CI and the release workflow run the same
+packager, then start the Windows archive on a separate Windows runner.
+
 ### Serving the Web build
 
 For the managed development snapshot, follow the
@@ -144,8 +159,19 @@ If the push fails, the helper prints the command to retry the same commit and ta
 
 Publication waits for a separate Windows runner to extract and start the actual
 Windows archive without an installed editor. The tested archives are retained
-as one immutable build artifact and downloaded again for publication; the publish
-job does not rebuild them. CI uses the same flat archive layout and package check.
+as one immutable build artifact. The publish job downloads and signs GitHub
+build provenance for those ZIPs, then attaches the same files to the release.
+CI uses the same flat archive layout and package check.
 
 After the release is published, the workflow deploys the same Web archive to
 [GitHub Pages](https://bluehexagons.github.io/snake2d/).
+
+Verify a ZIP from a release that includes signed provenance with GitHub CLI:
+
+```bash
+gh attestation verify snake-web.zip --repo bluehexagons/snake2d \
+  --signer-workflow bluehexagons/snake2d/.github/workflows/release.yml
+```
+
+For publishing the release archives to itch.io, follow the
+[Basaltwater publishing workflow](basaltwater.md#publish-a-github-release-to-itchio).

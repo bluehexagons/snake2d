@@ -11,6 +11,50 @@ launch it through Windows process APIs. Follow [CONTRIBUTING.md](../CONTRIBUTING
 setup without Basaltwater. No service, portal or account setup is required by
 `build.sh`, `test.sh`, `build.ps1` or `test.ps1`.
 
+## Managed builds
+
+`basaltwater.json` declares a `godot-web` deployment component that runs
+`./build.sh web` and serves `out/html` at the configured domain. The manifest's
+CI commands build all three exports, run the source suite, and start the Linux
+export headlessly. The builder account needs Godot 4.7.2 on its `PATH`, matching
+templates for the requested targets, Bash, and GNU `timeout`. Provision those
+tools for the build account before using the manifest.
+
+```bash
+basaltw manifest validate . --json
+basaltw agent manifest . --capability development --json
+basaltw agent visuals check source-tests --repository . --timeout 300 --json
+basaltw agent visuals check web-export --repository . --timeout 180 --json
+```
+
+The last two commands run the headless recipes in `basaltwater-agent.json` and
+retain logs. Set `GODOT_BIN` to the pinned engine when the managed default
+differs. To deploy Web through Basaltwater, use the manifest on a target with
+Godot provisioned for its build account. See the [Basaltwater manifest reference](https://github.com/bluehexagons/basaltwater/blob/main/docs/services/deployments-manifests.md#godot-web-application).
+
+## Publish a GitHub release to itch.io
+
+The version 2 publishing plan in `.basaltwater/publishing.json` maps the Web,
+Windows, and Linux release ZIPs to the existing A Simple Snake Game listing.
+It uses the `web`, `windows`, and `linux` channel names. Match them against the
+existing itch.io upload slots in the review before applying the plan. The Web
+archive contains `index.html` at its root. [A Simple Snake Game on itch.io](https://bluehexagons.itch.io/a-simple-snake-game)
+
+1. In the publishing VM's HTTPS panel, import `bluehexagons/snake2d` under
+   **Publishing → Projects**, or open the existing GitHub-linked project.
+2. Choose **Set up publishing** and review the repository plan. After applying
+   it, set **GitHub Actions workflow** to `release.yml` in the destination settings.
+3. Open **GitHub releases**, select a published tag, and prepare its archives.
+   Review the tag, exact filenames, and channels before approving the uploads.
+
+The release workflow attests the same ZIPs that it attaches to the GitHub
+Release. After the first signed release, enable **Require signed GitHub
+artifact attestations** on the destinations to check the archives and signer
+during preparation. Use an attested tag with that option enabled. Storefront
+credentials and upload approval stay in the panel. For a restricted testing
+track, configure a separate itch.io project in the panel so it can have its
+own browser embed. See the [Basaltwater publishing guide](https://github.com/bluehexagons/basaltwater/blob/main/docs/workstations/game-publishing.md#keep-publishing-mappings-in-the-repository).
+
 ## Refresh an existing Web preview
 
 The managed development build is a copied Godot export. After changing the
@@ -21,14 +65,17 @@ active checkout before replacing it. Reuse its `godot` profile and release
 ```bash
 basaltw agent doctor --capability development --json
 basaltwater-web site list --json
+godot --version
 basaltwater-web publish site snake2d-playtest --project . --profile godot --preset Web --verify --json
 basaltwater-web site url snake2d-playtest
 ```
 
-Check that the development doctor reports matching Web templates. Publication
-rebuilds the export and verifies the files served over HTTPS. Open the exact
-URL returned by the gateway for interaction checks. The GitHub Pages release
-has its own [build and release workflow](build-and-release.md#releasing).
+Check that the development doctor reports matching Web templates. If the
+managed `godot` differs from the pin, prepend the directory containing the
+matching `godot` executable to `PATH` for these commands. The gateway resolves
+`godot` on `PATH`. Publication rebuilds the export and verifies the files
+served over HTTPS. Open the exact URL returned by the gateway for interaction
+checks. GitHub Pages uses the tagged release archives. See the [release workflow](build-and-release.md#releasing).
 
 ## CachyOS prerequisites and checks
 
@@ -63,7 +110,7 @@ and score paths before composing the game. Engine iterations are not a wall-cloc
 deadline; a wait timeout does not stop the task. Inspect the same task and use
 `develop stop TASK_ID` when needed. Native launches require existing enabled
 agent control; capture/input additionally require owner-approved portal access.
-Use the installed `basaltwater-cachyos-desktop` skill for that session workflow.
+Use the installed `basaltwater-desktop` skill for that session workflow.
 A rendered smoke does not establish physical input or audible quality: use the
 [manual testing matrix](manual-testing.md) for interaction qualification.
 

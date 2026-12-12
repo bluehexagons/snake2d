@@ -38,17 +38,14 @@ jobs:
         ./test.sh linux-export
 
     - name: Create Build Archives
-      run: |
-        mkdir -p dist
-        (cd out/html && zip -r ../../dist/snake-web.zip .)
-        (cd out/win64 && zip -r ../../dist/snake-windows.zip .)
-        (cd out/linux64 && zip -r ../../dist/snake-linux.zip .)
+      run: ./scripts/package-release.sh
 
     - name: Upload Build Artifacts
       uses: actions/upload-artifact@v7
       with:
         name: godot-build
-        path: dist/
+        path: dist/snake-*.zip
+        if-no-files-found: error
         retention-days: 3
 
   windows:

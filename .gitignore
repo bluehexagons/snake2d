@@ -11,3 +11,4 @@ out
 !/artifacts/.gdignore
 /.basaltwater/*
 !/.basaltwater/cleanup.json
+!/.basaltwater/publishing.json

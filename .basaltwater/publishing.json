@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "builds": {
+    "web": { "archive": "snake-web.zip" },
+    "windows": { "archive": "snake-windows.zip" },
+    "linux": { "archive": "snake-linux.zip" }
+  },
+  "itch": {
+    "game": "bluehexagons/a-simple-snake-game",
+    "channels": { "web": "web", "windows": "windows", "linux": "linux" }
+  }
+}
