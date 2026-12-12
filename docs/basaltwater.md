@@ -70,11 +70,11 @@ basaltwater-web publish site snake2d-playtest --project . --profile godot --pres
 basaltwater-web site url snake2d-playtest
 ```
 
-Check that the development doctor reports matching Web templates. If the
-managed `godot` differs from the pin, prepend the directory containing the
-matching `godot` executable to `PATH` for these commands. The gateway resolves
-`godot` on `PATH`. Publication rebuilds the export and verifies the files
-served over HTTPS. Open the exact URL returned by the gateway for interaction
+The development doctor reports templates for the managed engine. When that
+version differs from the project pin, check the matching Web templates for
+Godot 4.7.2 separately and prepend the pinned executable's directory to `PATH`
+before publishing. The gateway resolves `godot` on `PATH` and verifies the new
+export over HTTPS. Open the exact URL returned by the gateway for interaction
 checks. GitHub Pages uses the tagged release archives. See the [release workflow](build-and-release.md#releasing).
 
 ## CachyOS prerequisites and checks
