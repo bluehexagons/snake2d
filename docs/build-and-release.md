@@ -54,9 +54,12 @@ On Linux with `zip` installed, run these commands from the same checkout:
 ```
 
 The last command writes `dist/snake-web.zip`, `dist/snake-windows.zip`, and
-`dist/snake-linux.zip` with the game files at the root of each archive. Use the
-exports from the current build. CI and the release workflow run the same
-packager, then start the Windows archive on a separate Windows runner.
+`dist/snake-linux.zip`. Each archive contains the required game files and the
+game, font, and Godot licenses at its root. Use the exports from the current
+build. CI and the release workflow run the same packager, then start the
+Windows archive on a separate Windows runner. Update the two upstream files in
+`licenses/` when changing the Godot version pin. They currently match the
+[Godot 4.7.2 source used for the export templates](https://github.com/godotengine/godot/tree/ed1daf0bf).
 
 ### Serving the Web build
 
@@ -154,7 +157,10 @@ Releases are created from a clean, up-to-date `main` branch:
 ./bump_patch.sh
 ```
 
-The helper runs the source test suite, increments `application/config/version`, creates the version commit and matching `v*` tag, then atomically pushes both. Pushing the tag triggers the GitHub release workflow, which tests and exports the Web, Windows, and Linux builds before publishing their archives.
+The helper runs the source test suite, increments `application/config/version`,
+creates the version commit and matching `v*` tag, then atomically pushes both.
+The GitHub release workflow checks the tagged version against `project.godot`,
+then tests and exports the Web, Windows, and Linux builds before publishing.
 If the push fails, the helper prints the command to retry the same commit and tag.
 
 Publication waits for a separate Windows runner to extract and start the actual

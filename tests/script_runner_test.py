@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BASH = os.environ.get("BASH_BIN", "bash")
@@ -186,6 +187,45 @@ echo 'disposable settings' > "$XDG_DATA_HOME/settings.cfg"
         self.assertEqual(sentinel.read_text(), "player settings")
         write_fixture(export, '#!/bin/bash\necho "ERROR: missing package" >&2\nexit 0\n')
         self.assertNotEqual(self.run_script(mode="linux-export").returncode, 0)
+
+    @unittest.skipUnless(shutil.which("zip"), "release packaging requires zip")
+    def test_release_archives_include_only_runtime_files_and_licenses(self):
+        licenses = ("LICENSE", "AveriaSansLibre-Regular OFL.txt", "licenses/GODOT_LICENSE.txt",
+                    "licenses/GODOT_COPYRIGHT.txt")
+        for name in licenses:
+            destination = self.project / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, destination)
+
+        result = self.run_script("build.sh", "all")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        web = self.project / "out/html"
+        for name in ("index.png", "index.icon.png", "index.apple-touch-icon.png", "local-notes.txt"):
+            write_fixture(web / name, "fixture\n")
+
+        result = self.run_script("scripts/package-release.sh", None)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        expected = {
+            "web": {"index.html", "index.js", "index.wasm", "index.pck", "index.png", "index.icon.png",
+                    "index.apple-touch-icon.png", "index.audio.worklet.js", "index.audio.position.worklet.js"},
+            "windows": {"snake.exe", "snake.pck"},
+            "linux": {"snake.x86_64", "snake.pck"},
+        }
+        previous = {}
+        for platform, files in expected.items():
+            archive = self.project / f"dist/snake-{platform}.zip"
+            previous[archive] = archive.read_bytes()
+            with zipfile.ZipFile(archive) as package:
+                self.assertEqual(set(package.namelist()), files | {Path(name).name for name in licenses})
+                for name in licenses:
+                    self.assertEqual(package.read(Path(name).name), (ROOT / name).read_bytes())
+
+        (web / "index.icon.png").unlink()
+        result = self.run_script("scripts/package-release.sh", None)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("out/html/index.icon.png", result.stdout)
+        for archive, content in previous.items():
+            self.assertEqual(archive.read_bytes(), content)
 
     def test_rejected_release_push_can_retry_the_same_commit_and_tag(self):
         self.git("init", "-q", "-b", "main")
