@@ -310,6 +310,7 @@ func _expect_independent_cue_volumes() -> void:
 	var audio_service := AudioServiceScript.new()
 	root.add_child(audio_service)
 	audio_service._ensure_audio_players()
+	audio_service._prewarm_fixed_cues()
 	audio_service.set_effects_volume_db(-3.0)
 	audio_service.set_cue_volume_percent(AudioService.Cue.FOOD, 0.0)
 	audio_service.set_cue_volume_percent(AudioService.Cue.MOVEMENT, 50.0)
@@ -363,6 +364,9 @@ func _expect_menu_cues_do_not_stack() -> void:
 	var audio_service := AudioServiceScript.new()
 	root.add_child(audio_service)
 	audio_service._ensure_audio_players()
+	# Synthesize the fixed 32-38 ms cues before starting playback so cold-cache
+	# rendering cannot outlast the first cue on a busy headless runner.
+	audio_service._prewarm_fixed_cues()
 	for repeat in range(3):
 		audio_service.play_focus()
 		audio_service.play_click()
