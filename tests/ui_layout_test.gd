@@ -5,6 +5,9 @@ var check := TestAssertions.new()
 var files := TestFiles.new()
 
 func _initialize() -> void:
+	if DisplayServer.get_name() == "headless":
+		# This suite waits for layout frames. Keep player-facing idle pacing in native runs.
+		OS.low_processor_usage_mode_sleep_usec = 1000
 	call_deferred("_run")
 
 func _run() -> void:
