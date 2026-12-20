@@ -13,11 +13,12 @@ Main
 ├── GameSession
 ├── UIStateManager
 ├── GameLayer
-│   └── GameWorld
-│       ├── Gameplay
-│       ├── SnakeInputAdapter
-│       ├── PlayArea
-│       └── SnakeCamera
+│   └── GameViewport (CenterContainer)
+│       └── GameWorld
+│           ├── Gameplay
+│           ├── SnakeInputAdapter
+│           ├── PlayArea
+│           └── SnakeCamera
 ├── UILayer (ResponsiveUILayer)
 │   ├── MainMenu
 │   ├── OptionsMenu
@@ -131,8 +132,9 @@ the head and the old tail cell animate between ticks.
 Gameplay settles the snake into its final cells before the session pauses the
 world. A collision marks the impact cell and the results panel names the cause.
 Completing the reachable board keeps the snake's live colors and displays a
-completion heading. The play area renders underneath both the food and its
-consumption animation.
+completion heading. If the board starts with no room for food, the results
+screen still shows it. The play area renders underneath both the food and
+its consumption animation.
 
 `ResponsiveUILayer` compensates only when the project's canvas stretch would
 shrink the UI below its authored pixel size (CSS pixels on Web, accounting for
@@ -179,9 +181,10 @@ is open.
 
 `SnakeGame` receives a `RandomNumberGenerator`. Normal play randomizes it; tests supply a seed. Tail colors are a deterministic presentation gradient and do not consume model randomness. Obstacle mode also sends the selected world seed through `ObstaclePatternGenerator`; that independent generator chooses and parameterizes a Gates, Islands, or Ribbons layout, so the same world seed always produces the same walls regardless of food placement.
 
-Pitfall mode adds a blocked cell at the configured food cadence. It builds the
-safety radius once by expanding Manhattan-distance rings from the snake, then
-favors cells outside that radius and away from the columns below its body.
+Pitfall mode adds a blocked cell at the cadence shown in the main menu. It
+builds the safety radius once by expanding Manhattan-distance rings from the
+snake, then favors cells outside that radius and away from the columns below
+its body.
 It keeps the next cell open, including after a queued turn, whenever another
 cell is available.
 

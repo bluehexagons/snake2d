@@ -52,6 +52,7 @@ func _run() -> void:
 	await process_frame
 	check.expect_false(paused, "removing the scene releases tree pause")
 	_expect_board_completion()
+	_expect_board_complete_at_start()
 	_expect_pitfall_hud_and_results()
 	_expect_obstacle_replay()
 	_expect_submenu_focus()
@@ -100,13 +101,30 @@ func _expect_board_completion() -> void:
 	check.expect_equal(main.game_over_panel.cause_label.text, "Hit the wall", "wall collisions explain the loss")
 	main.free()
 
+func _expect_board_complete_at_start() -> void:
+	var rules := GameRules.new()
+	rules.columns = 1
+	rules.rows = 1
+	var main := _create_main(rules)
+	main.main_menu.start_button.pressed.emit()
+	check.expect_equal(main.game_session.state, GameSession.State.GAME_OVER, "a board with no room for food completes at startup")
+	check.expect_true(main.gameplay.snake.is_visible_in_tree(), "the results show the completed board even if play ended at startup")
+	main.game_session.return_to_menu()
+	check.expect_false(main.game_world.visible, "returning from immediate completion hides the board")
+	main.free()
+
 func _expect_pitfall_hud_and_results() -> void:
-	var main := _create_main()
-	main.game_session.start_new_round(GameMode.Value.PITFALL)
+	var rules := GameRules.new()
+	rules.foods_per_pit = 2
+	var main := _create_main(rules)
+	main.main_menu.mode_selector.select(GameMode.Value.PITFALL)
+	main.main_menu.mode_selector.item_selected.emit(GameMode.Value.PITFALL)
+	check.expect_true(main.main_menu.mode_description.text.contains("2 meals"), "the menu describes the authored Pitfall cadence")
+	main.main_menu.start_button.pressed.emit()
 	var gameplay := main.gameplay
-	check.expect_true(main.mode_display_label.text.ends_with("3 meals"), "Pitfall shows the starting cadence")
+	check.expect_true(main.mode_display_label.text.ends_with("2 meals"), "Pitfall shows the starting cadence")
 	gameplay.request_direction(Vector2i.RIGHT)
-	for expected in ["2 meals", "1 meal", "3 meals"]:
+	for expected in ["1 meal", "2 meals"]:
 		gameplay.model.food_cell = gameplay.model.snake.next_head_cell()
 		check.expect_equal(gameplay.advance_one_tick(), SnakeGame.StepResult.ATE_FOOD, "food advances the pit cadence")
 		check.expect_true(main.mode_display_label.text.ends_with(expected), "the HUD updates meals remaining")

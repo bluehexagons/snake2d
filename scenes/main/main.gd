@@ -68,6 +68,7 @@ func _ready() -> void:
 	gameplay.configure(game_rules, audio_service)
 	gameplay.first_direction_accepted.connect(_on_first_direction_accepted)
 	gameplay_grid.configure(game_rules)
+	main_menu.set_pitfall_cadence(game_rules.foods_per_pit)
 	snake_input_adapter.configure(gameplay)
 	snake_input_adapter.set_enabled(game_session.state == GameSession.State.PLAYING)
 	snake_input_adapter.direction_requested.connect(gameplay.request_direction)
@@ -271,6 +272,7 @@ func _on_ui_state_changed(old_state: int, new_state: int) -> void:
 			_update_cursor_visibility()
 		ui_state_manager.UIState.GAME_OVER:
 			gameplay_hud.visible = false
+			game_world.visible = gameplay.model != null
 			ui_background.color.a = RESULT_SCRIM_ALPHA
 			ui_background.visible = true
 			_update_cursor_visibility()

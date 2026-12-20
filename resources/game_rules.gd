@@ -3,6 +3,8 @@ extends Resource
 
 ## Inspector-editable rules shared by the deterministic model and its presentation.
 
+const DEFAULT_FOODS_PER_PIT := 3
+
 @export_category("Board")
 @export_range(8, 64, 1, "or_greater") var cell_size := 32
 @export_range(4, 100, 1, "or_greater") var columns := 23
@@ -16,7 +18,7 @@ extends Resource
 @export_range(1, 16, 1, "or_greater") var maximum_catch_up_steps := 4
 
 @export_category("Pitfall mode")
-@export_range(1, 20, 1, "or_greater") var foods_per_pit := 3
+@export_range(1, 20, 1, "or_greater") var foods_per_pit := DEFAULT_FOODS_PER_PIT
 @export_range(1, 10, 1, "or_greater") var pit_safe_distance_cells := 3
 
 @export_category("Camera")

@@ -23,6 +23,7 @@ const MAX_WORLD_SEED := 999_999_999
 var _seed_random := RandomNumberGenerator.new()
 var _last_generated_seed := 0
 var _seed_line_edit: LineEdit
+var _foods_per_pit := GameRules.DEFAULT_FOODS_PER_PIT
 
 func _ready() -> void:
 	_seed_random.randomize()
@@ -45,6 +46,10 @@ func _ready() -> void:
 		quit_button.hide()
 		mode_selector.focus_neighbor_top = mode_selector.get_path_to(credits_button)
 		credits_button.focus_neighbor_bottom = credits_button.get_path_to(mode_selector)
+	_on_mode_selected(mode_selector.selected)
+
+func set_pitfall_cadence(foods_per_pit: int) -> void:
+	_foods_per_pit = foods_per_pit
 	_on_mode_selected(mode_selector.selected)
 
 func _input(event: InputEvent) -> void:
@@ -98,7 +103,10 @@ func _on_mode_selected(_index: int) -> void:
 	start_button.focus_previous = start_button.focus_neighbor_top
 	match mode:
 		GameMode.Value.PITFALL:
-			mode_description.text = "A new pit appears every three meals."
+			mode_description.text = (
+				"A new pit appears after every meal." if _foods_per_pit == 1
+				else "A new pit appears every %d meals." % _foods_per_pit
+			)
 		GameMode.Value.OBSTACLES:
 			mode_description.text = "Dodge walls. Reuse the seed to play the same layout."
 		_:
