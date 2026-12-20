@@ -9,7 +9,8 @@ $godot = Resolve-GodotCommand
 $exports = [ordered]@{
     windows = @('Windows Desktop', 'out\win64\snake.exe', 'snake.pck')
     web = @('Web', 'out\html\index.html', 'index.js', 'index.wasm', 'index.pck',
-        'index.audio.worklet.js', 'index.audio.position.worklet.js')
+        'index.audio.worklet.js', 'index.audio.position.worklet.js',
+        'index.png', 'index.icon.png', 'index.apple-touch-icon.png')
     linux = @('Linux', 'out\linux64\snake.x86_64', 'snake.pck')
 }
 $selected = if ($Platform -eq 'all') { @($exports.Keys) } else { @($Platform) }
@@ -17,12 +18,13 @@ foreach ($name in $selected) {
     $preset, $relative, $companions = $exports[$name]
     $output = Join-Path $PSScriptRoot $relative
     $outputDirectory = Split-Path -Parent $output
-    # An earlier build must not mask a missing file in this invocation.
     New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
+    # Published images and other generated assets stay out of editor imports.
+    New-Item -ItemType File -Path (Join-Path $PSScriptRoot 'out\.gdignore') -Force | Out-Null
+    # An earlier build must not mask a missing file in this invocation.
     $staging = Join-Path $outputDirectory ('.export.' + [guid]::NewGuid())
     New-Item -ItemType Directory -Path $staging | Out-Null
     try {
-        New-Item -ItemType File -Path (Join-Path $staging '.gdignore') | Out-Null
         $filename = Split-Path -Leaf $output
         $stagedOutput = Join-Path $staging $filename
         Invoke-GodotCommand $godot @('--headless', '--path', $PSScriptRoot, '--export-release', $preset, $stagedOutput) -TimeoutSeconds $TimeoutSeconds
@@ -33,9 +35,7 @@ foreach ($name in $selected) {
             }
         }
         foreach ($file in Get-ChildItem -LiteralPath $staging -File) {
-            if ($file.Name -ne '.gdignore') {
-                Copy-Item -LiteralPath $file.FullName -Destination $outputDirectory -Force
-            }
+            Copy-Item -LiteralPath $file.FullName -Destination $outputDirectory -Force
         }
     } finally {
         Remove-Item -LiteralPath $staging -Recurse -Force

@@ -37,6 +37,11 @@ case "${FIXTURE_MODE:-pass}" in
 esac
 while (( $# )); do
     case "$1" in
+        --import)
+            if [[ " $* " == *' --quit '* ]]; then
+                echo 'Import must finish before the editor exits' >&2
+                exit 9
+            fi;;
         --script)
             if [[ "$2" != res://tests/fixture_test.gd ]]; then
                 exit 9
@@ -57,10 +62,15 @@ while (( $# )); do
                 chmod +x "$3"
                 if [[ "${FIXTURE_MODE:-}" != missing-companions ]]; then
                     case "$2" in
-                        Web) files=(index.js index.wasm index.pck index.audio.worklet.js index.audio.position.worklet.js);;
+                        Web) files=(index.js index.wasm index.pck index.audio.worklet.js index.audio.position.worklet.js
+                                    index.png index.icon.png index.apple-touch-icon.png);;
                         *) files=(snake.pck);;
                     esac
-                    for file in "${files[@]}"; do echo 'companion' > "${3%/*}/$file"; done
+                    for file in "${files[@]}"; do
+                        if [[ "$file" != "${FIXTURE_MISSING_FILE:-}" ]]; then
+                            echo 'companion' > "${3%/*}/$file"
+                        fi
+                    done
                 fi
             fi
             exit 0;;
@@ -157,6 +167,7 @@ done
                 built = self.run_script("build.sh", platform)
                 self.assertEqual(built.returncode, 0, built.stdout)
                 primary = self.project / "out" / relative
+                self.assertTrue((self.project / "out/.gdignore").is_file())
                 primary.write_text("previous export")
                 result = self.run_script("build.sh", platform, FIXTURE_MODE="missing-companions")
                 self.assertNotEqual(result.returncode, 0)
@@ -164,6 +175,18 @@ done
                 self.assertIn(f"Expected export output was not created: {missing}", result.stdout)
                 self.assertEqual(primary.read_text(), "previous export")
                 self.assertFalse(list(primary.parent.glob(".export.*")))
+
+    def test_web_build_requires_new_icons_and_splash(self):
+        built = self.run_script("build.sh", "web")
+        self.assertEqual(built.returncode, 0, built.stdout)
+        web = self.project / "out/html"
+        (web / "index.html").write_text("previous export")
+        for name in ("index.png", "index.icon.png", "index.apple-touch-icon.png"):
+            with self.subTest(name=name):
+                result = self.run_script("build.sh", "web", FIXTURE_MISSING_FILE=name)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn(f"Expected export output was not created: {name}", result.stdout)
+                self.assertEqual((web / "index.html").read_text(), "previous export")
 
     def test_export_runs_outside_checkout_without_editor(self):
         export = self.project / "out/linux64/snake.x86_64"
@@ -200,8 +223,7 @@ echo 'disposable settings' > "$XDG_DATA_HOME/settings.cfg"
         result = self.run_script("build.sh", "all")
         self.assertEqual(result.returncode, 0, result.stdout)
         web = self.project / "out/html"
-        for name in ("index.png", "index.icon.png", "index.apple-touch-icon.png", "local-notes.txt"):
-            write_fixture(web / name, "fixture\n")
+        write_fixture(web / "local-notes.txt", "fixture\n")
 
         result = self.run_script("scripts/package-release.sh", None)
         self.assertEqual(result.returncode, 0, result.stdout)

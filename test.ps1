@@ -12,7 +12,7 @@ if ($WindowsExportPath -and $Mode -ne 'windows-export') {
 
 if ($Mode -in @('source', 'all')) {
     $godot = Resolve-GodotCommand
-    Invoke-GodotCommand $godot @('--headless', '--path', $PSScriptRoot, '--import', '--quit') -TimeoutSeconds $TimeoutSeconds
+    Invoke-GodotCommand $godot @('--headless', '--path', $PSScriptRoot, '--import') -TimeoutSeconds $TimeoutSeconds
     $ranSuite = $false
     foreach ($suite in Get-Content -LiteralPath (Join-Path $PSScriptRoot 'tests\source-suites.txt')) {
         if (-not $suite) { continue }

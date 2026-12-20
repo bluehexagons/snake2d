@@ -9,7 +9,7 @@ source "$PROJECT_DIR/scripts/godot-common.sh"
 run_source_smoke() {
     GODOT_BIN="$(resolve_godot_bin)"
     echo "Using Godot executable: $GODOT_BIN"
-    run_and_check_logs "" "$GODOT_BIN" --headless --path "$PROJECT_DIR" --import --quit
+    run_and_check_logs "" "$GODOT_BIN" --headless --path "$PROJECT_DIR" --import
     local suite script marker
     local suite_pattern='^([a-z_]+_test\.gd)\|([^|]+)$'
     local ran_suite=false

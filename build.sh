@@ -21,11 +21,12 @@ export_build() (
     output_dir="$(dirname "$output_path")"
 
     echo "Exporting ${preset_name} version..."
-    # An earlier build must not mask a missing file in this invocation.
     mkdir -p "$output_dir"
+    # Published images and other generated assets stay out of editor imports.
+    touch "$PROJECT_DIR/out/.gdignore"
+    # An earlier build must not mask a missing file in this invocation.
     staging="$(mktemp -d "$output_dir/.export.XXXXXX")"
     trap 'rm -rf -- "$staging"' EXIT
-    touch "$staging/.gdignore"
     run_and_check_logs "" "$GODOT_BIN" --headless --path "$PROJECT_DIR" --export-release "$preset_name" "$staging/${output_path##*/}"
 
     for filename in "${output_path##*/}" "$@"; do
@@ -39,7 +40,8 @@ export_build() (
 
 export_web() {
     export_build "Web" "$PROJECT_DIR/out/html/index.html" index.js index.wasm index.pck \
-        index.audio.worklet.js index.audio.position.worklet.js
+        index.audio.worklet.js index.audio.position.worklet.js \
+        index.png index.icon.png index.apple-touch-icon.png
 }
 
 export_windows() {
