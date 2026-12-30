@@ -36,6 +36,7 @@ func _initialize() -> void:
 		_easy_walls_are_straight_and_far_apart(spacing[1])
 	_walls_grow_with_the_side_of_the_world(rules)
 	_small_boards_stay_playable()
+	_narrow_boards_keep_their_walls()
 	check.finish(self, "Obstacle pattern test")
 
 func _layouts_are_repeatable() -> void:
@@ -59,9 +60,9 @@ func _layouts_are_repeatable() -> void:
 ## seed now builds other walls, so mention it in the release notes.
 func _shared_seeds_keep_their_walls(rules: GameRules) -> void:
 	var expected := {
-		WorldSize.Value.SMALL: ["4d04032b6694a82c", "bb3b4aad305c9034", "60831646a7025b85", "6b6b2dfc61a80b9d"],
-		WorldSize.Value.NORMAL: ["a61e1c5ef5463132", "98dd114e191dc4fa", "fe24668e1541e167", "b403cf95e2348b45"],
-		WorldSize.Value.LARGE: ["423e5a661223a260", "1b8597444be74a9c", "df448b722eab7bb5", "62fa337a27c49569"],
+		WorldSize.Value.SMALL: ["4d04032b6694a82c", "bb3b4aad305c9034", "588da1a6928bac1a", "7e57aefa3df3bfa1"],
+		WorldSize.Value.NORMAL: ["a61e1c5ef5463132", "98dd114e191dc4fa", "fe24668e1541e167", "9656ac0b28c02a7c"],
+		WorldSize.Value.LARGE: ["423e5a661223a260", "1b8597444be74a9c", "df448b722eab7bb5", "540bc1f3c844ccae"],
 	}
 	for world_size: WorldSize.Value in expected:
 		board = rules.for_world(world_size).board_size_cells()
@@ -272,6 +273,15 @@ func _small_boards_stay_playable() -> void:
 				check.expect_true(walls.size() * 3 < size.x * size.y, "a %s board keeps room to play" % size)
 				if mini(size.x, size.y) >= 8:
 					check.expect_false(walls.is_empty(), "seed %d builds walls on a %s board" % [world_seed, size])
+				check.expect_false(WallShapes.has_unwanted(walls), "a %s board has only plain shapes" % size)
+
+## Refusing whole layouts for one unwanted shape would leave a quarter less wall here.
+func _narrow_boards_keep_their_walls() -> void:
+	board = Vector2i(12, 30)
+	var total := 0
+	for world_seed in TINY_BOARD_SEEDS:
+		total += _walls(world_seed, ObstacleDifficulty.Value.EXPERT).size()
+	check.expect_true(total >= 53 * TINY_BOARD_SEEDS, "Expert has %d walls on a narrow board" % (total / TINY_BOARD_SEEDS))
 
 func _walls(world_seed: int, difficulty: ObstacleDifficulty.Value) -> Array[Vector2i]:
 	return _layout(world_seed, difficulty).cells

@@ -289,14 +289,15 @@ generator works against that in two steps:
 - It avoids the parts such shapes are made of. The stem of a tee stands off the
   middle of its bar, a cup is no deeper than it is wide, and a layout has at most
   one zigzag for each way of bending.
-- `WallShapes` then checks the finished layout, including how separate walls line
-  up. It rejects walls that run out from one spot and all bend the same way, and a
-  line that stands on a short matching foot.
+- `WallShapes` checks the layout each time a wall goes in, including how separate
+  walls line up. It refuses walls that run out from one spot and all bend the same
+  way, and a line that stands on a short matching foot.
 
-The generator moves on to its next try after a rejected layout. Every seed therefore
+A refused wall is left out and the generator tries another one. The long walls of
+Gates, Winding and Halls are checked together and start over. Every seed therefore
 still builds walls, including one a player types, and it builds the same walls
 everywhere. The rules describe plain geometry in every size, turn and mirror image,
-so they reject many harmless layouts as well. They lower the odds and cannot
+so they refuse many harmless walls as well. They lower the odds and cannot
 recognize everything a person might see. Describe a new case in the same neutral
 terms. Keep names and pictures of unwanted shapes out of the code, tests and docs.
 

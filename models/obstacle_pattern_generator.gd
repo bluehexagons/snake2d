@@ -207,8 +207,6 @@ func _generate() -> Dictionary:
 			continue
 		if _walls.size() > _most_walls or _walls.size() <= best.size():
 			continue
-		if WallShapes.has_unwanted(_walls):
-			continue
 		if not BoardRoutes.has_two_ways_everywhere(_size, _walls.keys(), _spawn):
 			continue
 		best = _walls
@@ -255,6 +253,8 @@ func _build() -> bool:
 		# Halls divide the board with long lines, and the pieces between two doorways
 		# still read as one line.
 		if not _claim_outlines(_walls, _arrangement == Arrangement.HALLS):
+			return false
+		if WallShapes.has_unwanted(_walls):
 			return false
 	_fill()
 	return true
@@ -522,8 +522,8 @@ static func _corner(cells: Array[Vector2i]) -> Vector2i:
 
 # Placement
 
-## Adds the piece on a random spot where it fits. Returns false when there is none or
-## the layout already has a wall like it.
+## Adds the piece on a random spot where it fits. Returns false when there is none, the
+## layout already has a wall like it, or it would complete an unwanted shape.
 func _place(piece: Array[Vector2i]) -> bool:
 	if _walls.size() + piece.size() > _most_walls:
 		return false
@@ -541,10 +541,18 @@ func _place(piece: Array[Vector2i]) -> bool:
 	return _place_at(piece, origin)
 
 func _place_at(piece: Array[Vector2i], origin: Vector2i) -> bool:
+	var outlines_before := _outlines
 	if not _claim_outlines(piece):
 		return false
 	for cell in piece:
 		_walls[origin + cell] = true
+	# Refusing one wall here costs less than building the whole layout again.
+	if WallShapes.has_unwanted(_walls):
+		for cell in piece:
+			_walls.erase(origin + cell)
+		_outlines = outlines_before
+		return false
+	for cell in piece:
 		_close_around(origin + cell)
 	return true
 
