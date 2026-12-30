@@ -119,6 +119,10 @@ pause={
 ]
 }
 
+[input_devices]
+
+joypads/ignore_joypad_on_unfocused_application=true
+
 [rendering]
 
 textures/canvas_textures/default_texture_filter=2

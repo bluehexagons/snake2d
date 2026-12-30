@@ -34,6 +34,7 @@ func _run() -> void:
 	root.focus_exited.emit()
 	check.expect_equal(main.game_session.state, GameSession.State.PAUSED, "losing window focus pauses a live round")
 	check.expect_true(paused, "focus loss uses the session's tree pause")
+	check.expect_true(Input.ignore_joypad_on_unfocused_application, "a controller used in another window cannot resume the round")
 	var tick := main.gameplay.model.tick_count
 	var interpolation := main.gameplay.time_since_tick
 	for frame in 5:

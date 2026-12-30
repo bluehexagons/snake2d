@@ -78,8 +78,10 @@ Alt-Tab and minimizing freeze an active round, and the gameplay HUD routes its
 pointer and touch Pause button to the same session method. Pausing clears
 pending touch gestures through the input-adapter state transition. After
 returning to the window, the player can resume from the menu or use a pause
-shortcut. During a round, `Main` handles the Pause action before focused
-controls receive input because Space also selects menu items.
+shortcut. The project ignores gamepads while unfocused, since the system sends
+their input to every window and Start would otherwise resume the round.
+During a round, `Main` handles the Pause action before focused controls receive
+input because Space also selects menu items.
 The first-move hint lives in the responsive UI layer so its text stays readable
 as the board scales. `Main` selects the hint and menu prompts from the active
 input device and hides the first-move hint when gameplay accepts a direction.

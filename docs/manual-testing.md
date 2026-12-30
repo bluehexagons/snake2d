@@ -7,6 +7,7 @@ Headless tests verify rules and scene behavior, but cannot establish real-device
 | Desktop keyboard | Start, turn, pause, resume, lose, restart, return to menu | Exactly one legal turn per tick; paused rounds retain their board and score |
 | Focus loss | Start moving, Alt-Tab or minimize, return to the window, then resume | Focus loss pauses immediately; returning keeps the pause menu up; an old touch cannot turn after resume |
 | Controller | Navigate all menus, select each mode, edit a seed, adjust volume, cancel and accept reset dialogs | Focus stays in the active panel; sliders and seed input remain usable |
+| Controller in another window | Pause by switching to another window, then press Start, B and the D-pad there | The round stays paused and the menu selection does not move |
 | Controller at rest | Move the mouse during a round with a controller connected and untouched | Neutral/deadzone/unmapped axes do not hide the mouse cursor; mapped stick movement still switches to controller input |
 | World seed bounds | Type or paste an oversized integer in Obstacles, then start with keyboard/controller | Input stays within nine characters and launches a seed in 1–999999999 without engine errors |
 | Web touch seed entry | On a phone, select Obstacles, tap the World Seed field, replace the seed, dismiss the keyboard and start | The on-screen keyboard opens and the round shows the edited seed in its HUD |
