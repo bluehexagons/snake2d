@@ -109,7 +109,7 @@ func _expect_board_complete_at_start() -> void:
 	rules.columns = 1
 	rules.rows = 1
 	var main := _create_main(rules)
-	main.main_menu.start_button.pressed.emit()
+	main.main_menu.classic_button.pressed.emit()
 	check.expect_equal(main.game_session.state, GameSession.State.GAME_OVER, "a board with no room for food completes at startup")
 	check.expect_true(main.gameplay.snake.is_visible_in_tree(), "the results show the completed board even if play ended at startup")
 	main.game_session.return_to_menu()
@@ -120,10 +120,9 @@ func _expect_pitfall_hud_and_results() -> void:
 	var rules := GameRules.new()
 	rules.foods_per_pit = 2
 	var main := _create_main(rules)
-	main.main_menu.mode_selector.select(GameMode.Value.PITFALL)
-	main.main_menu.mode_selector.item_selected.emit(GameMode.Value.PITFALL)
-	check.expect_true(main.main_menu.mode_description.text.contains("2 meals"), "the menu describes the authored Pitfall cadence")
-	main.main_menu.start_button.pressed.emit()
+	check.expect_true(main.main_menu.pitfall_button.description.contains("2 meals"), "the menu describes the authored Pitfall cadence")
+	main.main_menu.pitfall_button.pressed.emit()
+	check.expect_equal(main.game_session.current_mode, GameMode.Value.PITFALL, "one press starts Pitfall")
 	var gameplay := main.gameplay
 	check.expect_true(main.mode_display_label.text.ends_with("2 meals"), "Pitfall shows the starting cadence")
 	gameplay.request_direction(Vector2i.RIGHT)
@@ -151,20 +150,31 @@ func _expect_obstacle_replay() -> void:
 	results.restart_button.pressed.emit()
 	check.expect_equal(main.game_session.current_world_seed, 424242, "retry keeps the seed")
 	check.expect_equal(main.gameplay.model.obstacle_cells, walls, "retry keeps the same walls")
-	main.main_menu.world_seed_spin_box.value = 424242
 	main.game_session.end_round(0)
-	results.new_seed_button.pressed.emit()
+	results.new_layout_button.pressed.emit()
 	var new_seed := main.game_session.current_world_seed
-	check.expect_true(new_seed != 424242, "New Seed starts a different world seed even if the menu seed matches")
-	check.expect_equal(main.game_session.current_mode, GameMode.Value.OBSTACLES, "New Seed stays in Obstacles mode")
-	check.expect_true(main.mode_display_label.text.contains(str(new_seed)), "the HUD shows the new seed")
+	check.expect_true(new_seed != 424242, "New Layout starts a different world seed")
+	check.expect_equal(main.game_session.current_mode, GameMode.Value.OBSTACLES, "New Layout stays in Obstacles mode")
+	check.expect_equal(main.mode_display_label.text, "Obstacles", "the HUD leaves the seed out")
+	main.game_session.pause_round()
+	check.expect_true(main.pause_menu.round_details_label.text.contains(str(new_seed)), "the pause menu shows the seed")
+	main.game_session.return_to_menu()
+	check.expect_equal(root.gui_get_focus_owner(), main.main_menu.obstacles_button, "the menu returns to the mode just played")
+	main.main_menu.layouts_button.pressed.emit()
+	check.expect_equal(main.layout_menu.world_seed, new_seed, "the layout screen opens on the last layout played")
+	_push_key(KEY_ESCAPE)
+	check.expect_equal(root.gui_get_focus_owner(), main.main_menu.layouts_button, "Escape returns focus to the layout link")
+	main.main_menu.classic_button.pressed.emit()
+	main.game_session.pause_round()
+	check.expect_false(main.pause_menu.round_details_label.visible, "modes without a seed pause without one")
 	main.free()
 
 func _expect_submenu_focus() -> void:
 	var main := _create_main()
-	main.main_menu.mode_selector.select(GameMode.Value.OBSTACLES)
+	main.main_menu.obstacles_button.pressed.emit()
+	main.game_session.return_to_menu()
 	main.main_menu.scores_button.pressed.emit()
-	check.expect_equal(main.high_scores_menu.mode_selector.get_selected_id(), GameMode.Value.OBSTACLES, "scores open to the selected game mode")
+	check.expect_equal(main.high_scores_menu.mode_selector.get_selected_id(), GameMode.Value.OBSTACLES, "scores open to the mode just played")
 	_push_key(KEY_ESCAPE)
 	check.expect_equal(root.gui_get_focus_owner(), main.main_menu.scores_button, "Escape returns focus to High Scores")
 	main.main_menu.options_button.pressed.emit()
@@ -180,16 +190,18 @@ func _expect_submenu_focus() -> void:
 
 func _expect_current_high_scores() -> void:
 	var main := _create_main()
-	main.main_menu.mode_selector.select(GameMode.Value.OBSTACLES)
 	main.game_session.start_new_round(GameMode.Value.OBSTACLES, 424242)
 	main.game_session.end_round(12345)
 	main.game_session.return_to_menu()
+	var best_label := main.main_menu.obstacles_button.get_node("%BestLabel") as Label
+	check.expect_equal(best_label.text, "Best 12345", "the menu shows the score to beat")
 	main.main_menu.scores_button.pressed.emit()
 	var rows := main.high_scores_menu.scores_list
 	var first_score := rows.get_child(0).get_node_or_null("Score") as Label
 	check.expect_true(first_score != null and first_score.text == "12345", "High Scores shows the latest completed round")
 	_push_key(KEY_ESCAPE)
 	main.reset_high_scores()
+	check.expect_false(best_label.visible, "clearing scores removes the best score from the menu")
 	main.main_menu.scores_button.pressed.emit()
 	check.expect_equal(rows.get_child(0).text, "No scores in this mode yet", "reopening High Scores shows the cleared table")
 	main.free()

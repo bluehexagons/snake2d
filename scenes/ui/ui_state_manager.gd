@@ -10,7 +10,8 @@ enum UIState {
 	HIGH_SCORES,
 	GAMEPLAY,
 	PAUSED,
-	GAME_OVER
+	GAME_OVER,
+	LAYOUTS,
 }
 
 var current_state: UIState = UIState.MAIN_MENU

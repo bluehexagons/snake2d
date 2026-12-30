@@ -50,7 +50,7 @@ func reset() -> void:
 	_terminal_result = StepResult.NOT_RUNNING
 	tick_count = 0
 	foods_eaten = 0
-	snake.reset(Vector2i(board.size.x / 2, board.size.y / 2))
+	snake.reset(rules.spawn_cell())
 	obstacle_cells.clear()
 	obstacle_pattern_name = ""
 	if mode == GameMode.Value.OBSTACLES:

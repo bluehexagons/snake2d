@@ -126,6 +126,12 @@ border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.4588, 0.8000, 0.6275, 1)
 
+[sub_resource type="StyleBoxEmpty" id="Quiet"]
+content_margin_left = 90.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+
 [sub_resource type="StyleBoxFlat" id="Field"]
 content_margin_left = 10.0
 content_margin_top = 8.0
@@ -226,6 +232,12 @@ PrimaryButton/styles/pressed = SubResource("PrimaryPressed")
 SettingButton/base_type = &"Button"
 SettingButton/styles/pressed = SubResource("Default")
 SettingButton/styles/hover_pressed = SubResource("Hover")
+QuietButton/base_type = &"Button"
+QuietButton/colors/font_color = Color(0.5529, 0.8118, 0.6549, 1)
+QuietButton/font_sizes/font_size = 16
+QuietButton/styles/normal = SubResource("Quiet")
+QuietButton/styles/hover = SubResource("Quiet")
+QuietButton/styles/pressed = SubResource("Quiet")
 DangerButton/base_type = &"Button"
 DangerButton/colors/font_color = Color(0.9412, 0.7255, 0.6667, 1)
 DangerButton/colors/font_focus_color = Color(1.0000, 0.8745, 0.8392, 1)
@@ -235,6 +247,9 @@ Label/font_sizes/font_size = 16
 HintLabel/base_type = &"Label"
 HintLabel/colors/font_color = Color(0.6471, 0.7255, 0.6784, 1)
 HintLabel/font_sizes/font_size = 14
+ModeNameLabel/base_type = &"Label"
+ModeNameLabel/colors/font_color = Color(0.9216, 0.9804, 0.9373, 1)
+ModeNameLabel/font_sizes/font_size = 20
 TitleLabel/base_type = &"Label"
 TitleLabel/colors/font_color = Color(0.9216, 0.9804, 0.9373, 1)
 TitleLabel/font_sizes/font_size = 36

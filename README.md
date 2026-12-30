@@ -1,6 +1,6 @@
 # A Simple Snake Game
 
-Eat food, grow, and beat your high score. Pick a mode from the main menu and press **Play**.
+Eat food, grow, and beat your high score. Pick a mode from the main menu to start playing.
 The snake waits for your first direction before it moves.
 
 **[Play in your browser](https://bluehexagons.github.io/snake2d/)** · **[Download for Windows or Linux](https://github.com/bluehexagons/snake2d/releases/latest)**
@@ -9,10 +9,14 @@ The snake waits for your first direction before it moves.
 
 - **Classic** starts with an open board. Avoid the edges and your own body.
 - **Pitfall** adds a pit every third meal when there’s room.
-- **Obstacles** starts with a wall layout. Enter the same seed to replay that layout or share it with a friend.
+- **Obstacles** builds a new wall layout each time. After a round you can retry the same layout or try a new one.
 
-The game saves your top 100 scores for each mode. Open **High Scores** to see
-them. With a keyboard or controller, focus the list and press Up or Down to scroll.
+To pick the walls yourself, open **Choose a layout** under Obstacles. **Shuffle**
+through the previews, or type a seed from a friend to get the same layout. The
+pause and results screens show the seed of the layout you’re playing.
+
+The game saves your top 100 scores for each mode. The main menu shows the best
+one, and **High Scores** lists them all. With a keyboard or controller, focus the list and press Up or Down to scroll.
 
 ## Controls
 

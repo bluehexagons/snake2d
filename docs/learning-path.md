@@ -62,7 +62,8 @@ Read the model in this order:
 1. `models/grid_board.gd`
 2. `models/snake_state.gd`
 3. `models/snake_game.gd`
-4. `tests/snake_game_test.gd`
+4. `models/world_seed.gd` and `models/obstacle_pattern_generator.gd`
+5. `tests/snake_game_test.gd`
 
 Set a breakpoint in `SnakeGame.step()` and inspect one movement tick. The model uses cells rather than pixels and has no scene-node references. The tests show why entering the departing tail cell is legal and how two quick turns are applied on consecutive ticks.
 
@@ -100,6 +101,8 @@ These examples share a model boundary while demonstrating different Godot render
 Read one menu controller, such as `MainMenu`, and follow its request signal into `Main`.
 
 - Menus expose intent such as `start_requested`; they do not reach into session state.
+- `ModeButton` is a small authored scene reused for each mode. Its preview is
+  the same `BoardPreview` control that `LayoutMenu` fills with real walls.
 - `Main` connects generic click/focus sounds at the composition boundary.
 - `UIStateManager` registers panels and default focus targets without knowing game rules.
 
@@ -178,5 +181,5 @@ and engine-routed pointer/keyboard events with disposable settings and score
 files. Follow `ResponsiveMenuLayout` to see how two authored groups switch
 between vertical and horizontal arrangements without recreating controls or
 losing seed input and focus. Its breakpoint uses the compensated menu size.
-`tests/menu_input_test.gd` covers keyboard seed entry and oversized typed/pasted
-values, including bounding numeric values before conversion into integer seeds.
+`tests/menu_input_test.gd` covers keyboard and controller seed entry, pasted
+text and oversized values.

@@ -39,6 +39,7 @@ var _previous_max_fps := 0
 @onready var camera_node: SnakeCamera = %SnakeCamera
 
 @onready var main_menu: MainMenu = %MainMenu
+@onready var layout_menu: LayoutMenu = %LayoutMenu
 @onready var options_menu: OptionsMenu = %OptionsMenu
 @onready var credits_screen: CreditsScreen = %CreditsScreen
 @onready var high_scores_menu: HighScoresMenu = %HighScoresMenu
@@ -70,6 +71,10 @@ func _ready() -> void:
 	gameplay.first_direction_accepted.connect(_on_first_direction_accepted)
 	gameplay_grid.configure(game_rules)
 	main_menu.set_pitfall_cadence(game_rules.foods_per_pit)
+	for mode in GameMode.ALL:
+		main_menu.set_best_score(mode, game_session.get_high_scores(mode))
+	game_session.high_scores_updated.connect(main_menu.set_best_score)
+	layout_menu.configure(game_rules)
 	snake_input_adapter.configure(gameplay)
 	snake_input_adapter.set_enabled(game_session.state == GameSession.State.PLAYING)
 	snake_input_adapter.direction_requested.connect(gameplay.request_direction)
@@ -87,6 +92,7 @@ func _ready() -> void:
 	ui_state_manager.state_changed.connect(_on_ui_state_changed)
 
 	ui_state_manager.register_ui_element(ui_state_manager.UIState.MAIN_MENU, main_menu)
+	ui_state_manager.register_ui_element(ui_state_manager.UIState.LAYOUTS, layout_menu)
 	ui_state_manager.register_ui_element(ui_state_manager.UIState.OPTIONS_MENU, options_menu)
 	ui_state_manager.register_ui_element(ui_state_manager.UIState.CREDITS_SCREEN, credits_screen)
 	ui_state_manager.register_ui_element(ui_state_manager.UIState.HIGH_SCORES, high_scores_menu)
@@ -94,13 +100,17 @@ func _ready() -> void:
 	ui_state_manager.register_ui_element(ui_state_manager.UIState.GAME_OVER, game_over_panel)
 
 	ui_state_manager.register_focus_target(ui_state_manager.UIState.MAIN_MENU, main_menu.get_default_focus())
+	ui_state_manager.register_focus_target(ui_state_manager.UIState.LAYOUTS, layout_menu.get_default_focus())
 	ui_state_manager.register_focus_target(ui_state_manager.UIState.OPTIONS_MENU, options_menu.get_default_focus())
 	ui_state_manager.register_focus_target(ui_state_manager.UIState.CREDITS_SCREEN, credits_screen.get_default_focus())
 	ui_state_manager.register_focus_target(ui_state_manager.UIState.HIGH_SCORES, high_scores_menu.get_default_focus())
 	ui_state_manager.register_focus_target(ui_state_manager.UIState.PAUSED, pause_menu.get_default_focus())
 	ui_state_manager.register_focus_target(ui_state_manager.UIState.GAME_OVER, game_over_panel.get_default_focus())
 
-	main_menu.start_requested.connect(_on_start_pressed)
+	main_menu.start_requested.connect(_on_mode_chosen)
+	main_menu.layouts_requested.connect(_on_layouts_pressed)
+	layout_menu.play_requested.connect(_start_obstacles)
+	layout_menu.layouts_closed.connect(_close_main_submenu)
 	main_menu.scores_requested.connect(_on_scores_pressed)
 	main_menu.options_requested.connect(_on_options_pressed)
 	main_menu.credits_requested.connect(_on_credits_pressed)
@@ -114,7 +124,7 @@ func _ready() -> void:
 	pause_menu.menu_requested.connect(_on_quit_to_menu_pressed)
 	gameplay_pause_button.pressed.connect(game_session.pause_round)
 	game_over_panel.restart_requested.connect(_on_restart_pressed)
-	game_over_panel.new_seed_requested.connect(_on_new_seed_pressed)
+	game_over_panel.new_layout_requested.connect(_on_new_layout_pressed)
 	game_over_panel.menu_requested.connect(_on_quit_to_menu_pressed)
 
 	game_session.state_changed.connect(_on_session_state_changed)
@@ -210,8 +220,19 @@ func _update_game_area() -> void:
 func _on_resume_pressed() -> void:
 	game_session.resume_round()
 
-func _on_start_pressed(mode: GameMode.Value, world_seed: int) -> void:
-	game_session.start_new_round(mode, world_seed)
+func _on_mode_chosen(mode: GameMode.Value) -> void:
+	# Return to this choice after the round, so one press plays it again.
+	ui_state_manager.register_focus_target(UIStateManager.UIState.MAIN_MENU, main_menu.get_mode_button(mode))
+	if mode == GameMode.Value.OBSTACLES:
+		_start_obstacles(WorldSeed.roll(game_session.current_world_seed))
+	else:
+		game_session.start_new_round(mode)
+
+func _start_obstacles(world_seed: int) -> void:
+	# The layout screen opens on the last layout played.
+	layout_menu.show_seed(world_seed)
+	ui_state_manager.register_focus_target(UIStateManager.UIState.MAIN_MENU, main_menu.obstacles_button)
+	game_session.start_new_round(GameMode.Value.OBSTACLES, world_seed)
 
 func _on_first_direction_accepted() -> void:
 	controls_tutorial.hide()
@@ -244,6 +265,7 @@ func _on_session_state_changed(old_state: GameSession.State, new_state: GameSess
 				camera_node.reset_camera()
 			ui_state_manager.change_state(UIStateManager.UIState.GAMEPLAY)
 		GameSession.State.PAUSED:
+			pause_menu.show_round(game_session.current_mode, game_session.current_world_seed)
 			ui_state_manager.change_state(UIStateManager.UIState.PAUSED)
 		GameSession.State.GAME_OVER:
 			game_over_panel.show_result(
@@ -296,6 +318,7 @@ func get_current_ui_state() -> UIStateManager.UIState:
 func _get_all_buttons() -> Array[Button]:
 	var buttons: Array[Button] = []
 	buttons.append_array(main_menu.get_buttons())
+	buttons.append_array(layout_menu.get_buttons())
 	buttons.append_array(options_menu.get_buttons())
 	buttons.append_array(credits_screen.get_buttons())
 	buttons.append_array(high_scores_menu.get_buttons())
@@ -341,9 +364,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func _on_scores_pressed() -> void:
-	high_scores_menu.mode_selector.select(main_menu.mode_selector.selected)
+	high_scores_menu.mode_selector.select(game_session.current_mode)
 	high_scores_menu.update_scores(game_session.get_all_high_scores())
 	ui_state_manager.change_state(ui_state_manager.UIState.HIGH_SCORES)
+
+func _on_layouts_pressed() -> void:
+	ui_state_manager.change_state(ui_state_manager.UIState.LAYOUTS)
 
 func _on_options_pressed() -> void:
 	ui_state_manager.change_state(ui_state_manager.UIState.OPTIONS_MENU)
@@ -369,14 +395,14 @@ func _on_quit_to_menu_pressed() -> void:
 func _on_restart_pressed() -> void:
 	start_new_round()
 
-func _on_new_seed_pressed() -> void:
-	if game_session.state == GameSession.State.GAME_OVER and game_session.current_mode == GameMode.Value.OBSTACLES:
-		var seed := main_menu.take_next_world_seed(game_session.current_world_seed)
-		game_session.start_new_round(GameMode.Value.OBSTACLES, seed)
+func _on_new_layout_pressed() -> void:
+	_start_obstacles(WorldSeed.roll(game_session.current_world_seed))
 
 func _close_main_submenu() -> void:
 	var opener: Control
 	match ui_state_manager.current_state:
+		UIStateManager.UIState.LAYOUTS:
+			opener = main_menu.layouts_button
 		UIStateManager.UIState.OPTIONS_MENU:
 			opener = main_menu.options_button
 		UIStateManager.UIState.CREDITS_SCREEN:
@@ -394,11 +420,7 @@ func _on_score_updated(new_score: int) -> void:
 
 func _update_mode_label() -> void:
 	var label_text := GameMode.display_name(game_session.current_mode)
-	if game_session.current_mode == GameMode.Value.OBSTACLES:
-		if gameplay.model != null and not gameplay.model.obstacle_pattern_name.is_empty():
-			label_text += "  •  %s" % gameplay.model.obstacle_pattern_name
-		label_text += "  •  Seed\u00a0%d" % game_session.current_world_seed
-	elif game_session.current_mode == GameMode.Value.PITFALL and gameplay.model != null:
+	if game_session.current_mode == GameMode.Value.PITFALL and gameplay.model != null:
 		var remaining := gameplay.model.foods_until_next_pit()
 		label_text += "  •  Next pit in %d %s" % [remaining, "meal" if remaining == 1 else "meals"]
 	mode_display_label.text = label_text

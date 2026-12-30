@@ -2,6 +2,7 @@
 
 [ext_resource type="Theme" uid="uid://c3mk77g6ame25" path="res://themes/snake_ui_theme.tres" id="1_sl1te"]
 [ext_resource type="Script" uid="uid://dv3n7t8mxk2p5" path="res://scenes/ui/main_menu.gd" id="2_mainmenu"]
+[ext_resource type="PackedScene" path="res://scenes/ui/mode_button.tscn" id="3_mode_button"]
 [ext_resource type="Script" path="res://scenes/ui/responsive_menu_layout.gd" id="99_menu_layout"]
 
 [node name="MainMenu" type="ScrollContainer" unique_id=747250186]
@@ -39,10 +40,12 @@ stacked_separation = 8
 stacked_minimum_width = 400.0
 desktop_columns = true
 wide_minimum_width = 704.0
+wide_item_separation = 8
 
 [node name="Primary" type="VBoxContainer" parent="Content/PanelContainer/MarginContainer/MenuLayout"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_stretch_ratio = 2.0
 
 [node name="Actions" type="VBoxContainer" parent="Content/PanelContainer/MarginContainer/MenuLayout"]
 layout_mode = 2
@@ -54,89 +57,81 @@ theme_type_variation = &"TitleLabel"
 autowrap_mode = 3
 text = "Snake Game"
 
-[node name="ModeRow" type="HBoxContainer" parent="Content/PanelContainer/MarginContainer/MenuLayout/Primary"]
-custom_minimum_size = Vector2(240, 0)
+[node name="ClassicButton" parent="Content/PanelContainer/MarginContainer/MenuLayout/Primary" instance=ExtResource("3_mode_button")]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 12
+mode = 0
+description = "Avoid the edges and your own tail."
 
-[node name="ModeLabel" type="Label" parent="Content/PanelContainer/MarginContainer/MenuLayout/Primary/ModeRow"]
+[node name="Preview" parent="Content/PanelContainer/MarginContainer/MenuLayout/Primary/ClassicButton/Content" index="0"]
+snake_cells = Array[Vector2i]([Vector2i(4, 3), Vector2i(3, 3), Vector2i(2, 3), Vector2i(2, 2), Vector2i(2, 1)])
+food_cells = Array[Vector2i]([Vector2i(6, 3)])
+
+[node name="PitfallButton" parent="Content/PanelContainer/MarginContainer/MenuLayout/Primary" instance=ExtResource("3_mode_button")]
+unique_name_in_owner = true
 layout_mode = 2
-text = "Mode"
+mode = 1
+description = "A new pit appears every 3 meals."
 
-[node name="ModeSelector" type="OptionButton" parent="Content/PanelContainer/MarginContainer/MenuLayout/Primary/ModeRow"]
+[node name="Preview" parent="Content/PanelContainer/MarginContainer/MenuLayout/Primary/PitfallButton/Content" index="0"]
+snake_cells = Array[Vector2i]([Vector2i(4, 3), Vector2i(3, 3), Vector2i(2, 3), Vector2i(2, 2), Vector2i(2, 1)])
+food_cells = Array[Vector2i]([Vector2i(6, 3)])
+pit_cells = Array[Vector2i]([Vector2i(1, 4), Vector2i(5, 0), Vector2i(6, 4)])
+
+[node name="ObstaclesButton" parent="Content/PanelContainer/MarginContainer/MenuLayout/Primary" instance=ExtResource("3_mode_button")]
+unique_name_in_owner = true
+layout_mode = 2
+mode = 2
+description = "A new wall layout each time."
+
+[node name="Preview" parent="Content/PanelContainer/MarginContainer/MenuLayout/Primary/ObstaclesButton/Content" index="0"]
+snake_cells = Array[Vector2i]([Vector2i(4, 3), Vector2i(3, 3), Vector2i(2, 3), Vector2i(2, 2), Vector2i(2, 1)])
+food_cells = Array[Vector2i]([Vector2i(6, 3)])
+wall_cells = Array[Vector2i]([Vector2i(0, 0), Vector2i(0, 1), Vector2i(4, 1), Vector2i(5, 1), Vector2i(6, 1), Vector2i(3, 5), Vector2i(4, 5), Vector2i(5, 5), Vector2i(1, 5)])
+
+[node name="LayoutsButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Primary"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 44)
+layout_mode = 2
+theme_type_variation = &"QuietButton"
+text = "Choose a layout"
+alignment = 0
+
+[node name="SecondaryActions" type="GridContainer" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="ScoresButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions/SecondaryActions" unique_id=1041650606]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
-focus_neighbor_top = NodePath("../../../Actions/QuitButton")
-focus_neighbor_bottom = NodePath("../../../Actions/StartButton")
-
-[node name="ModeDescription" type="Label" parent="Content/PanelContainer/MarginContainer/MenuLayout/Primary"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(240, 32)
-layout_mode = 2
-theme_type_variation = &"HintLabel"
-autowrap_mode = 3
-
-[node name="SeedRow" type="HBoxContainer" parent="Content/PanelContainer/MarginContainer/MenuLayout/Primary"]
-unique_name_in_owner = true
-visible = false
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="SeedLabel" type="Label" parent="Content/PanelContainer/MarginContainer/MenuLayout/Primary/SeedRow"]
-layout_mode = 2
-text = "Seed"
-
-[node name="WorldSeedSpinBox" type="SpinBox" parent="Content/PanelContainer/MarginContainer/MenuLayout/Primary/SeedRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 44)
-layout_mode = 2
-size_flags_horizontal = 3
-focus_neighbor_top = NodePath("../../ModeRow/ModeSelector")
-focus_neighbor_bottom = NodePath("../../../Actions/StartButton")
-max_value = 999999999.0
-min_value = 1.0
-allow_greater = false
-update_on_text_changed = true
-
-[node name="StartButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions" unique_id=1231305015]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(200, 44)
-layout_mode = 2
-focus_neighbor_top = NodePath("../../Primary/ModeRow/ModeSelector")
-focus_neighbor_bottom = NodePath("../ScoresButton")
-theme_type_variation = &"PrimaryButton"
-text = "Play"
-
-[node name="ScoresButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions" unique_id=1041650606]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(200, 44)
-layout_mode = 2
-focus_neighbor_top = NodePath("../StartButton")
-focus_neighbor_bottom = NodePath("../OptionsButton")
 text = "High Scores"
 
-[node name="OptionsButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions" unique_id=726941253]
+[node name="OptionsButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions/SecondaryActions" unique_id=726941253]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(200, 44)
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
-focus_neighbor_top = NodePath("../ScoresButton")
-focus_neighbor_bottom = NodePath("../CreditsButton")
+size_flags_horizontal = 3
 text = "Options"
 
-[node name="CreditsButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions" unique_id=671159671]
+[node name="CreditsButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions/SecondaryActions" unique_id=671159671]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(200, 44)
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
-focus_neighbor_top = NodePath("../OptionsButton")
-focus_neighbor_bottom = NodePath("../QuitButton")
+size_flags_horizontal = 3
 text = "Credits"
 
-[node name="QuitButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions" unique_id=37271308]
+[node name="QuitButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions/SecondaryActions" unique_id=37271308]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(200, 44)
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
-focus_neighbor_top = NodePath("../CreditsButton")
-focus_neighbor_bottom = NodePath("../../Primary/ModeRow/ModeSelector")
+size_flags_horizontal = 3
 text = "Quit Game"
+
+[editable path="Content/PanelContainer/MarginContainer/MenuLayout/Primary/ClassicButton"]
+[editable path="Content/PanelContainer/MarginContainer/MenuLayout/Primary/PitfallButton"]
+[editable path="Content/PanelContainer/MarginContainer/MenuLayout/Primary/ObstaclesButton"]

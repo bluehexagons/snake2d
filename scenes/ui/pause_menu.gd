@@ -4,12 +4,18 @@ extends ScrollContainer
 signal resume_requested
 signal menu_requested
 
+@onready var round_details_label: Label = %RoundDetailsLabel
 @onready var resume_button: Button = %ResumeButton
 @onready var menu_button: Button = %QuitButton
 
 func _ready() -> void:
 	resume_button.pressed.connect(resume_requested.emit)
 	menu_button.pressed.connect(menu_requested.emit)
+
+## The seed stays out of the HUD, so a player can look it up here.
+func show_round(mode: GameMode.Value, world_seed: int) -> void:
+	round_details_label.text = GameMode.round_label(mode, world_seed)
+	round_details_label.visible = mode == GameMode.Value.OBSTACLES
 
 func get_buttons() -> Array[Button]:
 	return [resume_button, menu_button]

@@ -1,0 +1,58 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/ui/mode_button.gd" id="1_mode_button"]
+[ext_resource type="Script" path="res://scenes/ui/board_preview.gd" id="2_board_preview"]
+[ext_resource type="Theme" uid="uid://c3mk77g6ame25" path="res://themes/snake_ui_theme.tres" id="3_theme"]
+
+[node name="ModeButton" type="Button"]
+custom_minimum_size = Vector2(0, 64)
+theme = ExtResource("3_theme")
+script = ExtResource("1_mode_button")
+
+[node name="Content" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = 8.0
+offset_right = -12.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_behavior_recursive = 1
+theme_override_constants/separation = 12
+
+[node name="Preview" type="Control" parent="Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(68, 52)
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("2_board_preview")
+
+[node name="Text" type="VBoxContainer" parent="Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="Heading" type="HBoxContainer" parent="Content/Text"]
+layout_mode = 2
+
+[node name="NameLabel" type="Label" parent="Content/Text/Heading"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"ModeNameLabel"
+
+[node name="BestLabel" type="Label" parent="Content/Text/Heading"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HintLabel"
+
+[node name="DescriptionLabel" type="Label" parent="Content/Text"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HintLabel"
+autowrap_mode = 3

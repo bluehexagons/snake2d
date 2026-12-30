@@ -21,6 +21,7 @@ Main
 │           └── SnakeCamera
 ├── UILayer (ResponsiveUILayer)
 │   ├── MainMenu
+│   ├── LayoutMenu
 │   ├── OptionsMenu
 │   ├── HighScoresMenu
 │   ├── CreditsScreen
@@ -146,25 +147,32 @@ in the compensated coordinate space and reports the HUD inset to the camera in
 game viewport units. The HUD mode label wraps beside the score. The font uses
 distance-field rendering to stay crisp when canvas and viewport scales differ.
 
-The world-seed field accepts at most nine characters and bounds values to the
-declared seed range. `MainMenu` also clamps the floating-point value before
-integer conversion at launch, generation and gamepad-adjustment boundaries.
-This prevents oversized typed/pasted values from overflowing inside `SpinBox`
-or leaking an invalid seed into the session. The Web preset enables Godot's
-virtual keyboard support, and the seed field requests a numeric keypad.
+Each `ModeButton` on the main menu starts its mode with one press and shows
+that mode's best score. `Main` rolls a new seed when the player picks Obstacles
+and returns focus to the last mode played.
+
+`LayoutMenu` is the only screen that edits a seed. It builds its preview with
+`ObstaclePatternGenerator`, the same call `SnakeGame` makes, so the preview
+always matches the round. `WorldSeed` owns the seed rules. New seeds have five
+digits so players can share them. Typed and pasted text keeps its first nine
+digits before integer conversion, so longer seeds from earlier versions still
+work and oversized input cannot overflow. Clearing the field keeps the previous
+seed. A controller changes one digit at a time. The Web preset enables Godot's
+virtual keyboard support, and the field requests a numeric keypad. The seed
+stays out of the HUD and appears on the pause and results screens.
 
 Each menu is a `ScrollContainer` with a centering `Content` child and its authored
 panel. Short windows scroll vertically and follow keyboard/controller focus;
 buttons and seed/volume controls have 44-unit minimum heights. The main title
-wraps on narrow screens. Keep new panels in this layout so input coordinates,
+wraps on narrow screens. `ModeButton` grows with its wrapped description. Keep new panels in this layout so input coordinates,
 focus scrolling and board scaling remain independent.
 
 `ResponsiveMenuLayout` arranges each panel's authored `Primary` and `Actions`
 groups side by side when there are at least 720 UI units of width. The main
-menu and Options use columns at that width, while the other panels also
+menu, layout screen and Options use columns at that width, while the other panels also
 require an aspect ratio of at least 2:1. Each panel has a target width that
 fits within the view. The same nodes and focus paths
-survive reflow, retaining the selected mode, seed and keyboard focus. Before
+survive reflow, retaining the seed and keyboard focus. Before
 resizing a menu root, `ResponsiveUILayer` updates its layout using the new
 available size so a stale wide-panel minimum cannot prevent portrait resizing.
 
@@ -184,7 +192,7 @@ is open.
 
 `SnakeGame` receives a `RandomNumberGenerator`. Normal play randomizes it; tests supply a seed. Tail colors are a deterministic presentation gradient and do not consume model randomness. Obstacle mode also sends the selected world seed through `ObstaclePatternGenerator`; that independent generator chooses and parameterizes a Gates, Islands, or Ribbons layout, so the same world seed always produces the same walls regardless of food placement.
 
-Pitfall mode adds a blocked cell at the cadence shown in the main menu. It
+Pitfall mode adds a blocked cell at the cadence shown on its menu button. It
 builds the safety radius once by expanding Manhattan-distance rings from the
 snake, then favors cells outside that radius and away from the columns below
 its body.
@@ -301,8 +309,8 @@ The source suite covers these boundaries:
 - UI tests cover focus ownership, inactive-panel input, interrupted transitions,
   narrow/short/ultrawide layout at 1×/1.35×/2× density, breakpoint transitions,
   retained seed/focus across reflow, dialog size/centering,
-  target sizes, scaled pointer hit testing and
-  keyboard pause/resume with frozen ticks and interpolation.
+  target sizes, scaled pointer hit testing, arrow-key access to every main-menu
+  button, seed entry and keyboard pause/resume with frozen ticks and interpolation.
 - The smoke scene instantiates `Main`, starts a round through its public API, and verifies the composed world reaches a playable state.
 
 The source suite also runs a scripted Classic round from the menu through

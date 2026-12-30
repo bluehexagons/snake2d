@@ -61,7 +61,7 @@ func _run() -> void:
 				var primary := layout.get_node("Primary") as Control
 				var actions := layout.get_node("Actions") as Control
 				var expect_wide: bool = dimensions.x >= 720 and (
-					menu is MainMenu or menu is OptionsMenu or dimensions.x >= dimensions.y * 2
+					menu is MainMenu or menu is LayoutMenu or menu is OptionsMenu or dimensions.x >= dimensions.y * 2
 				)
 				check.expect_equal(not layout.vertical, expect_wide, "aspect ratio selects layout: %s at %s" % [menu.name, dimensions])
 				if expect_wide:
@@ -75,6 +75,8 @@ func _run() -> void:
 				focus_targets.assign(menu.get_buttons())
 				if menu is OptionsMenu:
 					focus_targets.append_array(menu.volume_sliders.values())
+				if menu is LayoutMenu:
+					focus_targets.append(menu.seed_input)
 				for button in focus_targets:
 					for path in [button.focus_neighbor_top, button.focus_neighbor_bottom]:
 						if not path.is_empty():
@@ -128,39 +130,42 @@ func _run() -> void:
 						for frame in 5:
 							await process_frame
 
-			main.ui_state_manager.change_state(UIStateManager.UIState.MAIN_MENU)
+			main.ui_state_manager.change_state(UIStateManager.UIState.HIGH_SCORES)
 			for frame in 5:
 				await process_frame
-			main.main_menu.mode_selector.grab_focus()
+			var mode_selector := main.high_scores_menu.mode_selector
+			mode_selector.grab_focus()
 			for frame in 3:
 				await process_frame
-			_click(main.main_menu.mode_selector)
+			_click(mode_selector)
 			for frame in 3:
 				await process_frame
-			var popup := main.main_menu.mode_selector.get_popup()
+			var popup := mode_selector.get_popup()
 			check.expect_true(popup.visible, "mode selector opens its popup through pointer input")
 			check.expect_true(popup.get_theme_constant("v_separation") >= 24, "mode choices retain usable vertical spacing")
 			if not capture_dir.is_empty():
 				await _capture_ui(capture_dir.path_join("%dx%d-ModePopup-dpi%s.png" % [dimensions.x, dimensions.y, density]))
-			main.main_menu.mode_selector.select(GameMode.Value.OBSTACLES)
-			main.main_menu.mode_selector.item_selected.emit(GameMode.Value.OBSTACLES)
 			popup.hide()
+			main.ui_state_manager.change_state(UIStateManager.UIState.LAYOUTS)
 			for frame in 5:
 				await process_frame
-			check.expect_true(main.main_menu.seed_row.visible, "Obstacles reveals the seed editor")
-			check.expect_true(main.main_menu.seed_row.size.x <= main.main_menu.size.x, "seed row fits the menu")
-			check.expect_true(main.main_menu.world_seed_spin_box.size.y * pixel_scale >= 43.9, "seed editor has a 44px target")
-			main.main_menu.world_seed_spin_box.value = main.main_menu.world_seed_spin_box.max_value
+			main.layout_menu.show_seed(WorldSeed.MAX_VALUE)
+			check.expect_true(main.layout_menu.preview.size.y > 100.0, "the layout preview stays readable at %s" % dimensions)
+			main.ui_state_manager.change_state(UIStateManager.UIState.MAIN_MENU)
+			for frame in 5:
+				await process_frame
 			if dimensions == Vector2i(320, 568):
-				var menu_panel := main.main_menu.get_node("Content/PanelContainer") as PanelContainer
-				check.expect_true(menu_panel.size.y <= main.main_menu.size.y + 1.0, "portrait Obstacles menu fits without scrolling")
-			main.main_menu.start_button.grab_focus()
+				for menu in [main.main_menu, main.layout_menu]:
+					var menu_panel := menu.get_node("Content/PanelContainer") as PanelContainer
+					check.expect_true(menu_panel.size.y <= main.main_menu.size.y + 1.0, "portrait start screens fit without scrolling: %s" % menu.name)
+			var start_button := main.main_menu.classic_button
+			start_button.grab_focus()
 			for frame in 3:
 				await process_frame
-			_click(main.main_menu.start_button)
+			_click(start_button)
 			for frame in 3:
 				await process_frame
-			check.expect_equal(main.game_session.state, GameSession.State.PLAYING, "pointer starts a round through the scaled menu")
+			check.expect_equal(main.game_session.state, GameSession.State.PLAYING, "one click starts a round through the scaled menu")
 			var tutorial := main.controls_tutorial
 			check.expect_true(tutorial.visible, "the tutorial is visible before the first turn")
 			check.expect_true(tutorial.size.is_equal_approx(root.get_visible_rect().size / layer.scale), "the tutorial fits the responsive UI")
@@ -210,25 +215,24 @@ func _run() -> void:
 			await process_frame
 			check.expect_equal(main.game_session.state, GameSession.State.MAIN_MENU, "pointer returns to the menu after pause")
 	# Reflow the live seed editor in both directions without recreating controls.
-	main.ui_state_manager.change_state(UIStateManager.UIState.MAIN_MENU)
-	main.main_menu.mode_selector.select(GameMode.Value.OBSTACLES)
-	main.main_menu.mode_selector.item_selected.emit(GameMode.Value.OBSTACLES)
-	main.main_menu.world_seed_spin_box.value = 123456
-	var seed_input := main.main_menu.world_seed_spin_box.get_line_edit()
+	main.ui_state_manager.change_state(UIStateManager.UIState.LAYOUTS)
+	main.layout_menu.show_seed(123456)
+	var seed_input := main.layout_menu.seed_input
 	seed_input.grab_focus()
 	for dimensions in [Vector2i(844, 390), Vector2i(390, 844), Vector2i(1280, 480)]:
 		root.size = dimensions
 		for frame in 8:
 			await process_frame
 		check.expect_equal(root.gui_get_focus_owner(), seed_input, "resize retains seed input focus")
-		check.expect_equal(main.main_menu.mode_selector.get_selected_id(), GameMode.Value.OBSTACLES, "resize retains mode")
-		check.expect_equal(roundi(main.main_menu.world_seed_spin_box.value), 123456, "resize retains seed")
+		check.expect_equal(main.layout_menu.world_seed, 123456, "resize retains seed")
 	_key(KEY_DOWN)
 	await process_frame
-	check.expect_equal(root.gui_get_focus_owner(), main.main_menu.start_button, "Down moves from seed across columns to Start")
+	check.expect_equal(root.gui_get_focus_owner(), main.layout_menu.play_button, "Down moves from the seed to Play")
+	main.ui_state_manager.change_state(UIStateManager.UIState.MAIN_MENU, main.main_menu.layouts_button)
 	_key(KEY_TAB)
 	await process_frame
-	check.expect_equal(root.gui_get_focus_owner(), main.main_menu.scores_button, "Tab advances through horizontal menu actions")
+	check.expect_equal(root.gui_get_focus_owner(), main.main_menu.scores_button, "Tab advances from the modes to the other menu actions")
+	await _expect_menu_arrow_navigation(main)
 	await _expect_board_stays_visible_after_resize(main)
 	# Let the final 50 ms focus cue finish before tearing down the native mixer.
 	await create_timer(0.1).timeout
@@ -237,6 +241,26 @@ func _run() -> void:
 	files.cleanup()
 	check.finish(self, "UI layout test")
 
+## Every main-menu button must be reachable with only the arrow keys.
+func _expect_menu_arrow_navigation(main: Main) -> void:
+	for dimensions in [Vector2i(800, 600), Vector2i(390, 844)]:
+		root.size = dimensions
+		for frame in 8:
+			await process_frame
+		var pending: Array[Control] = [main.main_menu.classic_button]
+		var reached: Array[Control] = [main.main_menu.classic_button]
+		while not pending.is_empty():
+			var origin: Control = pending.pop_back()
+			for key in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]:
+				origin.grab_focus()
+				_key(key)
+				var target := root.gui_get_focus_owner()
+				if target not in reached:
+					reached.append(target)
+					pending.append(target)
+		for button in main.main_menu.get_buttons():
+			check.expect_true(button in reached, "arrow keys reach %s at %s" % [button.name, dimensions])
+
 func _capture_ui(path: String) -> void:
 	# A settled screen may never redraw without an explicit capture request.
 	RenderingServer.force_draw.call_deferred()
@@ -244,6 +268,9 @@ func _capture_ui(path: String) -> void:
 	check.expect_equal(root.get_texture().get_image().save_png(path), OK, "save layout capture")
 
 func _expect_board_stays_visible_after_resize(main: Main) -> void:
+	root.size = Vector2i(1280, 480)
+	for frame in 5:
+		await process_frame
 	main.start_new_round()
 	var camera_rules := main.game_rules.duplicate() as GameRules
 	camera_rules.camera_look_ahead_cells = 100.0

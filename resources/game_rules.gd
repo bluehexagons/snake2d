@@ -32,6 +32,9 @@ const DEFAULT_FOODS_PER_PIT := 3
 func board_size_cells() -> Vector2i:
 	return Vector2i(columns, rows)
 
+func spawn_cell() -> Vector2i:
+	return board_size_cells() / 2
+
 func board_size_pixels() -> Vector2i:
 	return board_size_cells() * cell_size
 

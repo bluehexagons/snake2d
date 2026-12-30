@@ -54,6 +54,14 @@ theme_type_variation = &"TitleLabel"
 text = "Paused"
 horizontal_alignment = 1
 
+[node name="RoundDetailsLabel" type="Label" parent="Content/PanelContainer/MarginContainer/MenuLayout/Primary"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"HintLabel"
+horizontal_alignment = 1
+autowrap_mode = 3
+
 [node name="ResumeButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions" unique_id=995427112]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(200, 44)

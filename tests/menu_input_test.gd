@@ -1,6 +1,6 @@
 extends SceneTree
 
-const MENU := preload("res://scenes/ui/main_menu.tscn")
+const LAYOUT_MENU := preload("res://scenes/ui/layout_menu.tscn")
 const SCORES_MENU := preload("res://scenes/ui/high_scores_menu.tscn")
 const OPTIONS_MENU := preload("res://scenes/ui/options_menu.tscn")
 var check := TestAssertions.new()
@@ -9,45 +9,100 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
-	var menu := MENU.instantiate() as MainMenu
-	menu.process_mode = Node.PROCESS_MODE_ALWAYS
-	root.add_child(menu)
-	menu.mode_selector.select(GameMode.Value.OBSTACLES)
-	menu.mode_selector.item_selected.emit(GameMode.Value.OBSTACLES)
-	var seeds: Array[int] = []
-	menu.start_requested.connect(func(_mode: GameMode.Value, world_seed: int) -> void: seeds.append(world_seed))
-	var line := menu.world_seed_spin_box.get_line_edit()
-	check.expect_equal(line.virtual_keyboard_type, LineEdit.KEYBOARD_TYPE_NUMBER, "the seed editor requests a numeric keypad")
-	await _type_seed(line, "12345")
-	await _start_through_keyboard()
-	check.expect_equal(seeds, [12345], "typed seed is committed before keyboard start")
-	await _type_seed(line, "9".repeat(20))
-	check.expect_true(line.text.length() <= 9, "oversized typed seeds stay within nine digits")
-	await _start_through_keyboard()
-	check.expect_equal(seeds, [12345, MainMenu.MAX_WORLD_SEED], "oversized typed seeds start at the supported maximum")
-	line.grab_focus()
-	line.edit()
-	for frame in 3:
-		await process_frame
-	line.clear()
-	line.insert_text_at_caret("9".repeat(1000))
-	line.text_changed.emit(line.text)
-	await process_frame
-	check.expect_true(line.text.length() <= 9, "pasted seed text has the same length bound")
-	await _start_through_keyboard()
-	check.expect_equal(seeds, [12345, MainMenu.MAX_WORLD_SEED, MainMenu.MAX_WORLD_SEED], "pasted seed text starts with a supported seed")
-	await _type_seed(line, "0")
-	await _start_through_keyboard()
-	check.expect_equal(seeds, [12345, MainMenu.MAX_WORLD_SEED, MainMenu.MAX_WORLD_SEED, MainMenu.MIN_WORLD_SEED], "zero is clamped to the supported minimum")
-	menu.world_seed_spin_box.allow_greater = true
-	menu.world_seed_spin_box.value = 1.0e30
-	menu.start_button.pressed.emit()
-	check.expect_equal(seeds.back(), MainMenu.MAX_WORLD_SEED, "programmatic values cannot launch an out-of-range seed")
-	menu.free()
-	await process_frame
+	_expect_seed_parsing()
+	await _expect_seed_entry()
 	await _expect_score_mode_starts_at_top()
 	await _expect_volume_preview()
 	check.finish(self, "Menu input test")
+
+func _expect_seed_parsing() -> void:
+	for case: Array in [["", 0], ["walls", 0], ["48213", 48213], ["Seed 48213", 48213], ["0", 1], ["00042", 42], ["9".repeat(1000), WorldSeed.MAX_VALUE]]:
+		check.expect_equal(WorldSeed.parse(case[0]), case[1], "seed text %s" % case[0].left(12))
+	for index in 200:
+		var rolled := WorldSeed.roll(WorldSeed.ROLL_MAX)
+		check.expect_true(rolled >= WorldSeed.ROLL_MIN and rolled < WorldSeed.ROLL_MAX, "a new seed has five digits and differs from the last one")
+
+func _expect_seed_entry() -> void:
+	root.size = Vector2i(800, 600)
+	var menu := LAYOUT_MENU.instantiate() as LayoutMenu
+	menu.process_mode = Node.PROCESS_MODE_ALWAYS
+	root.add_child(menu)
+	menu.configure(GameRules.new())
+	var seeds: Array[int] = []
+	menu.play_requested.connect(func(world_seed: int) -> void: seeds.append(world_seed))
+	var line := menu.seed_input
+	check.expect_equal(line.virtual_keyboard_type, LineEdit.KEYBOARD_TYPE_NUMBER, "the seed editor requests a numeric keypad")
+	menu.play_button.grab_focus()
+	await process_frame
+	_key(KEY_ENTER)
+	check.expect_equal(seeds, [menu.world_seed], "Enter plays the previewed layout right away")
+
+	var walls_before := menu.preview.wall_cells.duplicate()
+	menu.play_button.grab_focus()
+	await _type("12345")
+	check.expect_equal(menu.world_seed, 12345, "typing digits anywhere replaces the seed")
+	check.expect_true(menu.preview.wall_cells != walls_before, "the preview follows the typed seed")
+	_key(KEY_ENTER)
+	check.expect_equal(seeds.back(), 12345, "Enter in the field plays the typed seed")
+
+	menu.play_button.grab_focus()
+	await _type("9".repeat(20))
+	check.expect_equal(line.text, "9".repeat(9), "oversized typed seeds stop at nine digits")
+	_key(KEY_DOWN)
+	check.expect_equal(root.gui_get_focus_owner(), menu.play_button, "Down leaves the field for Play")
+	_key(KEY_ENTER)
+	check.expect_equal(seeds.back(), WorldSeed.MAX_VALUE, "oversized seeds start at the supported maximum")
+
+	line.grab_focus()
+	line.edit()
+	line.clear()
+	line.insert_text_at_caret("Seed 48213\n")
+	line.text_changed.emit(line.text)
+	check.expect_equal(line.text, "48213", "pasted text keeps only its digits")
+	check.expect_equal(menu.world_seed, 48213, "a pasted seed is ready to play")
+	line.clear()
+	line.text_changed.emit("")
+	menu.play_button.grab_focus()
+	check.expect_equal(line.text, "48213", "leaving an empty field restores the last seed")
+
+	menu.shuffle_button.pressed.emit()
+	check.expect_true(menu.world_seed != 48213, "Shuffle picks another layout")
+	check.expect_equal(line.text, str(menu.world_seed), "Shuffle shows the seed to share")
+	menu.show_seed(48213)
+	_expect_controller_seed_entry(menu)
+	menu.free()
+	await process_frame
+
+func _expect_controller_seed_entry(menu: LayoutMenu) -> void:
+	var line := menu.seed_input
+	line.grab_focus()
+	_joypad(JOY_BUTTON_A)
+	check.expect_equal(menu.hint_label.text, LayoutMenu.DIGIT_HINT, "A on the field explains how to change digits")
+	_joypad(JOY_BUTTON_DPAD_UP)
+	check.expect_equal(menu.world_seed, 58213, "Up raises the first digit")
+	_joypad(JOY_BUTTON_DPAD_RIGHT)
+	_joypad(JOY_BUTTON_DPAD_DOWN)
+	check.expect_equal(menu.world_seed, 57213, "Right moves to the next digit and Down lowers it")
+	_joypad(JOY_BUTTON_DPAD_RIGHT)
+	_joypad(JOY_BUTTON_DPAD_RIGHT)
+	_stick(1.0, JOY_AXIS_LEFT_Y)
+	_stick(0.9, JOY_AXIS_LEFT_Y)
+	check.expect_equal(menu.world_seed, 57203, "holding the stick changes a digit once")
+	_stick(0.0, JOY_AXIS_LEFT_Y)
+	_stick(1.0, JOY_AXIS_LEFT_Y)
+	check.expect_equal(menu.world_seed, 57293, "a digit wraps from zero to nine")
+	_stick(0.0, JOY_AXIS_LEFT_Y)
+	check.expect_equal(root.gui_get_focus_owner(), line, "changing digits keeps focus on the field")
+	_joypad(JOY_BUTTON_B)
+	check.expect_equal(menu.hint_label.text, LayoutMenu.SHARE_HINT, "B finishes changing digits")
+	_joypad(JOY_BUTTON_DPAD_DOWN)
+	check.expect_equal(root.gui_get_focus_owner(), menu.play_button, "the D-pad navigates again afterward")
+	menu.show_seed(7)
+	line.grab_focus()
+	_joypad(JOY_BUTTON_A)
+	_joypad(JOY_BUTTON_DPAD_UP)
+	check.expect_equal(menu.world_seed, 10007, "short seeds gain digits to change")
+	_joypad(JOY_BUTTON_A)
 
 func _expect_score_mode_starts_at_top() -> void:
 	root.size = Vector2i(800, 600)
@@ -167,21 +222,25 @@ func _expect_volume_preview() -> void:
 	settings.free()
 	files.cleanup()
 
-func _type_seed(line: LineEdit, text: String) -> void:
-	line.grab_focus()
-	line.edit()
-	for frame in 3:
-		await process_frame
-	line.select_all()
+func _type(text: String) -> void:
 	for character in text:
 		_key(character.unicode_at(0), character.unicode_at(0))
 		await process_frame
 
-func _start_through_keyboard() -> void:
-	_key(KEY_DOWN)
-	await process_frame
-	_key(KEY_ENTER)
-	await process_frame
+func _joypad(button: JoyButton) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.pressed = true
+	root.push_input(event, true)
+	event = event.duplicate() as InputEventJoypadButton
+	event.pressed = false
+	root.push_input(event, true)
+
+func _stick(value: float, axis: JoyAxis) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.axis = axis
+	event.axis_value = value
+	root.push_input(event, true)
 
 func _key(code: int, unicode_value := 0) -> void:
 	var event := InputEventKey.new()
