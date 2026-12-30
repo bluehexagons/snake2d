@@ -8,6 +8,7 @@ const HUD_GAP := 8.0
 const HUD_MAX_WIDTH := 460.0
 const INLINE_HINT_MIN_VIEWPORT_WIDTH := 780.0
 const INLINE_HINT_WIDTH := 300.0
+const SAVE_NOTICE_MAX_WIDTH := 560.0
 
 ## Compensate for board downscaling so menu text stays at its authored pixel size.
 ## Report the HUD space in game viewport units so the camera can frame around it.
@@ -18,6 +19,7 @@ var _hud_height := 42.0
 @onready var _pause_button: Button = %GameplayPauseButton
 @onready var _hud: PanelContainer = %GameplayHUD
 @onready var _stats: BoxContainer = _hud.get_node("Stats")
+@onready var _save_notice: SaveNotice = %SaveNotice
 @onready var _first_move_hint_area: CenterContainer = %ControlsTutorial.get_node("HintArea")
 
 func _ready() -> void:
@@ -32,6 +34,8 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_update_layout)
 	_hud.resized.connect(_on_hud_resized)
 	_hud.minimum_size_changed.connect(_fit_hud_height)
+	_save_notice.layout_changed.connect(_update_layout)
+	_save_notice.minimum_size_changed.connect(_update_layout)
 	_update_layout()
 
 func _update_layout() -> void:
@@ -44,13 +48,16 @@ func fit_to_viewport(pixel_density: float) -> void:
 	var compensation := maxf(1.0, pixel_density / maxf(stretch, 0.01))
 	scale = Vector2.ONE * compensation
 	var available := get_viewport().get_visible_rect().size / compensation
+	var menu_area := Vector2(available.x, available.y - _fit_save_notice(available))
 	for control in _full_rect_controls:
+		var area := available
 		if control is ScrollContainer:
+			area = menu_area
 			# Release the previous panel minimum before shrinking its scroll root.
 			var layout := control.get_node("Content/PanelContainer/MarginContainer/MenuLayout") as ResponsiveMenuLayout
-			layout.fit_to_size(available)
+			layout.fit_to_size(area)
 		control.position = Vector2.ZERO
-		control.size = available
+		control.size = area
 	_pause_button.position = Vector2(available.x - HUD_MARGIN - _pause_button.size.x, HUD_MARGIN)
 	_update_pause_visibility()
 	var hud_width := _pause_button.position.x - HUD_MARGIN - HUD_GAP
@@ -62,6 +69,18 @@ func fit_to_viewport(pixel_density: float) -> void:
 	_hud_height = 60.0 if narrow else 42.0
 	_hud.size = Vector2(minf(HUD_MAX_WIDTH, hud_width), _hud_height)
 	_on_hud_resized()
+
+## Returns the height the notice takes from the menus, so it never covers them.
+func _fit_save_notice(available: Vector2) -> float:
+	if not _save_notice.visible:
+		return 0.0
+	var width := minf(SAVE_NOTICE_MAX_WIDTH, available.x - HUD_MARGIN * 2.0)
+	# Wrapped text reports its height for this width through minimum_size_changed.
+	_save_notice.size = Vector2(width, 0.0)
+	_save_notice.position = Vector2(
+		(available.x - width) / 2.0, available.y - HUD_MARGIN - _save_notice.size.y
+	)
+	return _save_notice.size.y + HUD_MARGIN
 
 func _fit_hud_height() -> void:
 	# A wrapped label reports its new minimum after the container assigns its width.

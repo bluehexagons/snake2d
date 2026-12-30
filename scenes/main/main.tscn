@@ -22,6 +22,7 @@
 [ext_resource type="Script" path="res://scenes/ui/responsive_menu_layout.gd" id="99_menu_layout"]
 
 [ext_resource type="Script" path="res://scenes/ui/responsive_ui_layer.gd" id="20_ui_layout"]
+[ext_resource type="Script" path="res://scenes/ui/save_notice.gd" id="22_save_notice"]
 [ext_resource type="PackedScene" uid="uid://rb77n1ia3qv4" path="res://scenes/ui/controls_tutorial.tscn" id="21_tutorial"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_a8run"]
@@ -313,6 +314,24 @@ layout_mode = 2
 theme_type_variation = &"HintLabel"
 text = "[A] Select   [B] Back"
 horizontal_alignment = 1
+
+[node name="SaveNotice" type="PanelContainer" parent="UILayer"]
+unique_name_in_owner = true
+visible = false
+offset_right = 460.0
+offset_bottom = 42.0
+mouse_behavior_recursive = 1
+theme = ExtResource("10_theme")
+theme_type_variation = &"StatusPanel"
+script = ExtResource("22_save_notice")
+
+[node name="Label" type="Label" parent="UILayer/SaveNotice"]
+accessibility_live = 1
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.72, 0.49, 1)
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="UIStateManager" type="Node" parent="." unique_id=1096965794]
 script = ExtResource("9_b1x3f")

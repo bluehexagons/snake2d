@@ -44,6 +44,7 @@ var _previous_max_fps := 0
 @onready var high_scores_menu: HighScoresMenu = %HighScoresMenu
 @onready var pause_menu: PauseMenu = %PauseMenu
 @onready var game_over_panel: GameOverPanel = %GameOverPanel
+@onready var save_notice: SaveNotice = %SaveNotice
 @onready var debug_overlay: DebugOverlay = %DebugOverlay
 
 func _enter_tree() -> void:
@@ -75,6 +76,7 @@ func _ready() -> void:
 	debug_overlay.configure(game_session, gameplay)
 	settings_service.configure(audio_service, ui_state_manager, gameplay_grid)
 	options_menu.set_settings_service(settings_service)
+	save_notice.configure(high_score_store.tracked_save, settings_service.tracked_save)
 	camera_node.configure(game_rules, gameplay)
 	ui_layer.gameplay_inset_changed.connect(camera_node.set_top_inset)
 	camera_node.set_top_inset(ui_layer.gameplay_top_inset())
@@ -235,6 +237,7 @@ func _on_session_state_changed(old_state: GameSession.State, new_state: GameSess
 	snake_input_adapter.set_enabled(new_state == GameSession.State.PLAYING)
 	match new_state:
 		GameSession.State.MAIN_MENU:
+			_retry_failed_saves()
 			ui_state_manager.change_state(UIStateManager.UIState.MAIN_MENU)
 		GameSession.State.PLAYING:
 			if old_state != GameSession.State.PAUSED:
@@ -254,6 +257,7 @@ func _on_session_state_changed(old_state: GameSession.State, new_state: GameSess
 
 func _on_ui_state_changed(old_state: int, new_state: int) -> void:
 	ui_layer.set_gameplay_pause_visible(new_state == UIStateManager.UIState.GAMEPLAY)
+	save_notice.set_in_menu(new_state != UIStateManager.UIState.GAMEPLAY)
 	controls_tutorial.visible = new_state == UIStateManager.UIState.GAMEPLAY and gameplay.is_waiting_for_input()
 	match new_state:
 		ui_state_manager.UIState.GAMEPLAY:
@@ -351,8 +355,13 @@ func _quit_game() -> void:
 	if _quitting:
 		return
 	_quitting = true
+	_retry_failed_saves()
 	await audio_service.drain_for_quit()
 	get_tree().quit()
+
+func _retry_failed_saves() -> void:
+	high_score_store.tracked_save.retry()
+	settings_service.tracked_save.retry()
 
 func _on_quit_to_menu_pressed() -> void:
 	game_session.return_to_menu()

@@ -5,7 +5,6 @@ extends Node
 
 signal settings_changed
 
-const SaveFile = preload("res://services/save_file.gd")
 const CURRENT_VERSION := 1
 const DEFAULT_SETTINGS_PATH := "user://settings.cfg"
 const LEGACY_SETTINGS_PATH := "user://settings.dat"
@@ -26,6 +25,7 @@ var is_fullscreen := false
 var reduced_motion := false
 var grid_enabled := true
 var limit_gameplay_fps := false
+var tracked_save := TrackedSave.new()
 
 var _cue_volume_percent: Dictionary[AudioService.Cue, float] = {}
 var _audio_service: AudioService
@@ -69,25 +69,29 @@ func _sync_window_mode(mode: Window.Mode) -> void:
 
 func load_settings() -> void:
 	_reset_values()
-	var config := ConfigFile.new()
-	var read_path := SaveFile.path_for_read(settings_path)
-	var error := config.load(read_path)
-	if error == OK:
-		var version = config.get_value("meta", "version", 0)
-		if version is int and version == CURRENT_VERSION:
-			is_muted = _read_bool(config, "audio", "muted", false)
-			effects_volume_db = _read_volume(config, "effects_volume_db", 0.0, -30.0, 0.0)
-			for cue in CUE_VOLUME_KEYS:
-				_cue_volume_percent[cue] = _read_volume(config, CUE_VOLUME_KEYS[cue], 100.0, 0.0, 100.0)
-			is_fullscreen = _read_bool(config, "display", "fullscreen", false)
-			grid_enabled = _read_bool(config, "display", "grid_enabled", true)
-			limit_gameplay_fps = _read_bool(config, "display", "limit_gameplay_fps", false)
-			reduced_motion = _read_bool(config, "accessibility", "reduced_motion", false)
+	if tracked_save.read(settings_path, _read_config):
 		return
-
-	if not FileAccess.file_exists(read_path) and FileAccess.file_exists(legacy_settings_path):
+	# Damaged settings keep the defaults. Only a first launch looks for older ones.
+	if tracked_save.problem == TrackedSave.Problem.NONE and FileAccess.file_exists(legacy_settings_path):
 		if _load_legacy_settings():
 			save_settings()
+
+func _read_config(path: String) -> bool:
+	var config := ConfigFile.new()
+	if config.load(path) != OK:
+		return false
+	var version = config.get_value("meta", "version", 0)
+	if not version is int or version != CURRENT_VERSION:
+		return false
+	is_muted = _read_bool(config, "audio", "muted", false)
+	effects_volume_db = _read_volume(config, "effects_volume_db", 0.0, -30.0, 0.0)
+	for cue in CUE_VOLUME_KEYS:
+		_cue_volume_percent[cue] = _read_volume(config, CUE_VOLUME_KEYS[cue], 100.0, 0.0, 100.0)
+	is_fullscreen = _read_bool(config, "display", "fullscreen", false)
+	grid_enabled = _read_bool(config, "display", "grid_enabled", true)
+	limit_gameplay_fps = _read_bool(config, "display", "limit_gameplay_fps", false)
+	reduced_motion = _read_bool(config, "accessibility", "reduced_motion", false)
+	return true
 
 func save_settings() -> void:
 	var config := ConfigFile.new()
@@ -100,9 +104,7 @@ func save_settings() -> void:
 	config.set_value("display", "grid_enabled", grid_enabled)
 	config.set_value("display", "limit_gameplay_fps", limit_gameplay_fps)
 	config.set_value("accessibility", "reduced_motion", reduced_motion)
-	var error := SaveFile.write(settings_path, config.encode_to_text().to_utf8_buffer())
-	if error != OK:
-		push_warning("Could not save settings to %s (error %d)." % [settings_path, error])
+	tracked_save.write(settings_path, config.encode_to_text().to_utf8_buffer())
 
 func toggle_mute() -> bool:
 	is_muted = not is_muted

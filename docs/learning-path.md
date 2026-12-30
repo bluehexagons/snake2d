@@ -131,7 +131,7 @@ Read `services/audio_service.gd` and `tests/audio_synth_test.gd`.
 
 ## 11. Persistence and settings
 
-Read `HighScoreStore`, `SettingsService`, and `tests/persistence_test.gd`.
+Read `HighScoreStore`, `SettingsService`, `TrackedSave`, and `tests/persistence_test.gd`.
 
 Trace fullscreen separately from other settings: a browser or compositor can
 change display mode outside the Options menu, and Web startup needs a fresh
@@ -149,6 +149,11 @@ or grid settings change.
 - Reduced Motion skips panel fades and fits the whole board in the viewport.
   The native frame limit is a separate setting for moving rounds.
 - Treat deserialized values as untrusted types: a `ConfigFile` can parse successfully while containing an array where a boolean belongs. Follow the malformed-settings tests.
+- Follow a failed write from `SaveFile.write()` through `TrackedSave.problem` to
+  the line `SaveNotice` shows. Compare how `TrackedSave.read()` treats a missing
+  file and one it cannot read.
+- Run `tests/save_interruption_test.gd` to see a second process stopped partway
+  through a save.
 - Notice how `TestFiles` and injected legacy/save paths isolate tests from player data before `Main._ready()` runs.
 
 ## 12. Headless tests and exports

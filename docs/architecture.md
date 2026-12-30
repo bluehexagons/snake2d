@@ -29,7 +29,8 @@ Main
 │   ├── HUDScoreLabel
 │   ├── HUDModeLabel
 │   ├── GameplayPauseButton
-│   └── GameOverPanel
+│   ├── GameOverPanel
+│   └── SaveNotice
 └── DebugLayer
     └── DebugOverlay
 ```
@@ -209,8 +210,25 @@ explicitly clears the scores.
 Both save services write and verify a temporary file beside the destination
 before replacing it. On Windows, the current file moves to a recovery path during
 replacement. If the game stops between the two moves, the next load reads that
-recovery file. A successful save retires it. The settings and score file formats
-remain readable by earlier versions.
+recovery file, and a truncated current file falls back to it too. A successful
+save retires it. The settings and score file formats remain readable by earlier
+versions.
+
+Each service owns a `TrackedSave`, which records one of three outcomes. `NONE`
+covers saved data and a first launch, where no file exists. `UNREADABLE` means
+files exist but none could be read, including saves from a newer version. The
+service then keeps its defaults and leaves the file alone. The next save moves
+that file to `<name>.unreadable` as it publishes the replacement. `NOT_SAVED`
+means the latest data is only in memory, either because a write failed or
+because the browser blocks persistent storage (`OS.is_userfs_persistent()`).
+Godot reports a later IndexedDB sync failure, such as a full quota, only in the
+browser console, so the game cannot mention it.
+
+`SaveNotice` turns those outcomes into one line below the menus.
+`ResponsiveUILayer` shortens the menus by its height so it never covers a
+control, and a round hides it. An unreadable save is mentioned until the first
+round starts. A failed save stays visible in menus until a save succeeds. `Main`
+retries the failed data when the player returns to the menu or quits.
 
 `SettingsService` owns a versioned `ConfigFile`, migrates the old two-byte settings file, validates field types and finite volume values before applying them, and applies mute, effects volume, fullscreen, reduced motion, and gameplay-grid visibility. `GameplayGrid` draws its interior boundaries from `GameRules`, keeping the guide aligned when the board or cell size changes.
 
@@ -273,10 +291,13 @@ mode after restoration still synchronizes and saves normally.
 
 ## Verification
 
-The source suite covers four boundaries:
+The source suite covers these boundaries:
 
 - Model specifications cover movement, collisions, growth, deterministic food, board completion, and timing.
 - Service tests cover session idempotency and synchronous signal listeners, persistence, migration, malformed settings, and procedural PCM generation.
+- Save notice tests cover a quiet first launch, unreadable files, failed writes
+  and layout. The interruption test kills a second process partway through real
+  saves and checks that a complete save remains.
 - UI tests cover focus ownership, inactive-panel input, interrupted transitions,
   narrow/short/ultrawide layout at 1×/1.35×/2× density, breakpoint transitions,
   retained seed/focus across reflow, dialog size/centering,

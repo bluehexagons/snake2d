@@ -38,20 +38,7 @@ The current `InputMap` cleanly separates UI actions from gameplay actions, but b
 
 Keep this as a separate feature boundary. Do not move input interpretation back into `SnakeView` or the model.
 
-## Priority 3 — Surface persistence failures in the UI
-
-Both persistence services write through `SaveFile` and log a warning when a
-write fails. Players currently get no feedback in the UI. If the project needs
-that feedback:
-
-- return typed error results from both persistence services
-- distinguish missing files from corrupt or unsupported files
-- show a non-blocking message when settings or scores cannot be saved
-- add an explicit migration test whenever a save version changes
-
-Avoid showing errors for a normal first run where no file exists yet.
-
-## Priority 4 — Add visual regression coverage only when visuals stabilize
+## Priority 3 — Add visual regression coverage only when visuals stabilize
 
 The UI layout suite can save screenshots, and the
 [repeatable Classic playtest](basaltwater.md#repeatable-classic-playtest)
@@ -67,7 +54,7 @@ image comparisons for one desktop renderer and a few stable states:
 
 Keep tolerances and renderer assumptions documented.
 
-## Priority 5 — Profile before adding more rendering abstractions
+## Priority 4 — Profile before adding more rendering abstractions
 
 The current body-segment scene pool is intentionally simple and readable. A single custom renderer, MultiMesh-style approach, or larger preallocated pool should be considered only after profiling shows node count or draw calls matter for realistic board sizes.
 
@@ -84,9 +71,9 @@ The learning value of authored scenes and straightforward pooling currently outw
 
 1. Perform and record results in the real-device interaction matrix.
 2. Decide whether runtime rebinding is valuable enough to justify a controls screen.
-3. Improve persistence error reporting when adding the next saved setting or score feature.
-4. Add visual regression tests only in response to recurring visual bugs.
+3. Add visual regression tests only in response to recurring visual bugs.
 
 ## Audit follow-ups
 
+- Add an explicit migration test whenever a save version changes.
 - Keep the shared `GameRules` resource immutable during a round. Inspector ranges are authoring hints, not runtime validation; an eventual runtime preset editor should validate positive board/timing values and pit cadence before constructing a model.
