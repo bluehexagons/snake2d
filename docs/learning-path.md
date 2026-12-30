@@ -63,20 +63,21 @@ Read the model in this order:
 1. `models/grid_board.gd`
 2. `models/snake_state.gd`
 3. `models/snake_game.gd`
-4. `models/world_seed.gd` and `models/obstacle_pattern_generator.gd`
-5. `tests/snake_game_test.gd` and `tests/obstacle_pattern_test.gd`
+4. `models/board_routes.gd`
+5. `models/world_seed.gd` and `models/obstacle_pattern_generator.gd`
+6. `tests/snake_game_test.gd` and `tests/obstacle_pattern_test.gd`
 
 Set a breakpoint in `SnakeGame.step()` and inspect one movement tick. The model uses cells rather than pixels and has no scene-node references. The tests show why entering the departing tail cell is legal and how two quick turns are applied on consecutive ticks.
 
 Follow `_place_pit()` to see how the model expands Manhattan-distance rings
-around the snake once per placement. `_choose_food_cell()` checks reachability
-only when walls are present. Both use ordered candidate lists so a fixed seed
-continues to pick the same cells.
+around the snake once per placement and checks that a pit leaves a way around it.
+`_choose_food_cell()` checks reachability only when walls are present. Both use
+ordered candidate lists so a fixed seed continues to pick the same cells.
 
 `ObstaclePatternGenerator.LEVELS` holds the numbers behind each Obstacles
 difficulty. Change one, open **Difficulty and layout** and shuffle to see its
-effect. Compare `_has_two_ways_everywhere()` with the slower check in its test,
-which closes every free cell in turn.
+effect. Compare `BoardRoutes.has_two_ways_everywhere()` with the slower check in
+`tests/test_routes.gd`, which closes every free cell in turn.
 
 ## 6. Physics ticks and visual interpolation
 

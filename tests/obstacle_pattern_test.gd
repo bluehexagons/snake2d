@@ -27,6 +27,8 @@ func _initialize() -> void:
 		_difficulty_controls_the_amount_of_wall()
 		_no_two_walls_look_alike()
 		_only_expert_builds_rooms()
+		_gentle_levels_have_no_narrow_passages()
+		_expert_fills_the_board()
 	# The free cells between Easy walls grow with the world.
 	for spacing: Array in [[WorldSize.Value.SMALL, 2], [WorldSize.Value.NORMAL, 3], [WorldSize.Value.LARGE, 4]]:
 		board = rules.for_world(spacing[0]).board_size_cells()
@@ -56,9 +58,9 @@ func _layouts_are_repeatable() -> void:
 ## seed now builds other walls, so mention it in the release notes.
 func _shared_seeds_keep_their_walls(rules: GameRules) -> void:
 	var expected := {
-		WorldSize.Value.SMALL: ["36d1ca59a32d971d", "ae2d1ef23a8be5c8", "2587fb4def923b99", "097a9cc28697787c"],
-		WorldSize.Value.NORMAL: ["27baa1775fa06069", "27dfc737f0aa9822", "929017556acd7691", "5eff176973958ddc"],
-		WorldSize.Value.LARGE: ["4a6465174d6af02b", "03c2c25af8836321", "79645d6910f8c53a", "84d23da64869abfd"],
+		WorldSize.Value.SMALL: ["4d04032b6694a82c", "bb3b4aad305c9034", "95fce14bf28d7f1b", "e2be33686395b36e"],
+		WorldSize.Value.NORMAL: ["a61e1c5ef5463132", "98dd114e191dc4fa", "ed51aa869131b8d0", "af56ff1938a5606a"],
+		WorldSize.Value.LARGE: ["423e5a661223a260", "1b8597444be74a9c", "c614514ec9c86326", "d22eaaf59df14c46"],
 	}
 	for world_size: WorldSize.Value in expected:
 		board = rules.for_world(world_size).board_size_cells()
@@ -76,7 +78,7 @@ func _every_layout_leaves_two_ways_out(seed_count: int) -> void:
 		for world_seed in seed_count:
 			var walls := _as_set(_walls(world_seed, difficulty))
 			check.expect_equal(
-				_cells_that_cut_the_board(walls), [] as Array[Vector2i],
+				TestRoutes.cells_that_cut(board, walls, board / 2), [] as Array[Vector2i],
 				"closing any one cell keeps %s seed %d connected" % [_name(difficulty), world_seed]
 			)
 
@@ -113,11 +115,20 @@ func _no_two_walls_look_alike() -> void:
 					for step in SnakeState.CARDINAL_DIRECTIONS:
 						if left.erase(cell + step):
 							wall.append(cell + step)
+				if _layout(world_seed, difficulty).name == "Halls" and _is_straight(wall):
+					# Doorways cut the long walls between halls into straight pieces.
+					continue
 				var shape := _distances_between(wall)
 				check.expect_false(
 					seen.has(shape), "%s seed %d repeats no wall" % [_name(difficulty), world_seed]
 				)
 				seen[shape] = true
+
+func _is_straight(wall: Array[Vector2i]) -> bool:
+	return (
+		wall.all(func(cell: Vector2i) -> bool: return cell.x == wall[0].x)
+		or wall.all(func(cell: Vector2i) -> bool: return cell.y == wall[0].y)
+	)
 
 ## Turning or mirroring a wall keeps the distances between its cells.
 func _distances_between(wall: Array[Vector2i]) -> Array[int]:
@@ -141,6 +152,43 @@ func _easy_walls_are_straight_and_far_apart(free_cells: int) -> void:
 					var same_bar := (x == 0 and along) or (y == 0 and across)
 					if other != wall and not same_bar and walls.has(other):
 						check.expect_true(false, "Easy seed %d leaves %d free cells between walls" % [world_seed, free_cells])
+
+## A snake cannot turn around in a passage one cell wide.
+func _gentle_levels_have_no_narrow_passages() -> void:
+	for difficulty in [ObstacleDifficulty.Value.EASY, ObstacleDifficulty.Value.NORMAL]:
+		for world_seed in seeds:
+			var walls := _as_set(_walls(world_seed, difficulty))
+			for x in board.x:
+				for y in board.y:
+					var cell := Vector2i(x, y)
+					if walls.has(cell):
+						continue
+					for step: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+						if _is_shut(cell - step, walls) and _is_shut(cell + step, walls):
+							check.expect_true(false, "%s seed %d has space to turn at %s" % [_name(difficulty), world_seed, cell])
+
+func _is_shut(cell: Vector2i, walls: Dictionary[Vector2i, bool]) -> bool:
+	return walls.has(cell) or not Rect2i(Vector2i.ZERO, board).has_point(cell)
+
+## Some halls used to leave most of a Large world empty.
+func _expert_fills_the_board() -> void:
+	for world_seed in seeds:
+		var walls := _as_set(_walls(world_seed, ObstacleDifficulty.Value.EXPERT))
+		var square_ending_at: Dictionary[Vector2i, int] = {}
+		var largest := 0
+		for x in board.x:
+			for y in board.y:
+				var cell := Vector2i(x, y)
+				if walls.has(cell):
+					continue
+				square_ending_at[cell] = 1 + mini(
+					square_ending_at.get(cell + Vector2i(-1, -1), 0),
+					mini(square_ending_at.get(cell + Vector2i.LEFT, 0), square_ending_at.get(cell + Vector2i.UP, 0))
+				)
+				largest = maxi(largest, square_ending_at[cell])
+		check.expect_true(
+			largest * 4 <= board.y * 3, "Expert seed %d leaves no empty square of %d cells" % [world_seed, largest]
+		)
 
 func _only_expert_builds_rooms() -> void:
 	for difficulty in ObstacleDifficulty.ALL:
@@ -251,38 +299,3 @@ func _as_set(cells: Array[Vector2i]) -> Dictionary[Vector2i, bool]:
 	for cell in cells:
 		walls[cell] = true
 	return walls
-
-## Closes each cell in turn and floods the rest, unlike the generator's own search.
-func _cells_that_cut_the_board(walls: Dictionary[Vector2i, bool]) -> Array[Vector2i]:
-	var cuts: Array[Vector2i] = []
-	var free_count := board.x * board.y - walls.size()
-	for x in board.x:
-		for y in board.y:
-			var closed := Vector2i(x, y)
-			# A cell with nothing beside it cannot be a chokepoint.
-			if walls.has(closed) or not _touches_a_wall_or_edge(closed, walls):
-				continue
-			var seen := walls.duplicate()
-			seen[closed] = true
-			seen[board / 2] = true
-			var pending: Array[Vector2i] = [board / 2]
-			var reached := 1
-			while not pending.is_empty():
-				var cell: Vector2i = pending.pop_back()
-				for step in SnakeState.CARDINAL_DIRECTIONS:
-					var next := cell + step
-					if Rect2i(Vector2i.ZERO, board).has_point(next) and not seen.has(next):
-						seen[next] = true
-						reached += 1
-						pending.append(next)
-			if reached != free_count - 1:
-				cuts.append(closed)
-	return cuts
-
-func _touches_a_wall_or_edge(cell: Vector2i, walls: Dictionary[Vector2i, bool]) -> bool:
-	for x in range(cell.x - 1, cell.x + 2):
-		for y in range(cell.y - 1, cell.y + 2):
-			var beside := Vector2i(x, y)
-			if walls.has(beside) or not Rect2i(Vector2i.ZERO, board).has_point(beside):
-				return true
-	return false

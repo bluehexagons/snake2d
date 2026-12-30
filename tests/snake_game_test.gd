@@ -12,7 +12,8 @@ func _initialize() -> void:
 	_food_stays_in_the_reachable_part_of_the_board()
 	_food_avoids_dead_ends_while_other_cells_are_open()
 	_pitfall_adds_safely_placed_pits_on_schedule()
-	_pitfall_keeps_the_buffered_turn_open_when_space_is_tight()
+	_pitfall_never_leaves_a_dead_end()
+	_pitfall_leaves_a_pit_out_when_there_is_no_room()
 	_obstacle_worlds_are_seeded_and_protect_the_spawn()
 	_colliding_with_an_obstacle_ends_the_round()
 	_eating_updates_score_length_and_speed()
@@ -134,23 +135,46 @@ func _pitfall_adds_safely_placed_pits_on_schedule() -> void:
 	rules.rows = 11
 	rules.foods_per_pit = 1
 	rules.pit_safe_distance_cells = 3
-	var random := RandomNumberGenerator.new()
-	random.seed = 90210
-	var game := SnakeGame.new(rules, random, GameMode.Value.PITFALL)
-	game.reset()
-	game.food_cell = game.snake.body[0] + Vector2i.RIGHT
-	game.request_direction(Vector2i.RIGHT)
-	check.expect_equal(game.step(), SnakeGame.StepResult.ATE_FOOD, "Pitfall still awards eaten food")
-	check.expect_equal(game.obstacle_cells.size(), 1, "Pitfall adds one pit at the configured cadence")
-	var pit := game.obstacle_cells[0]
-	var projected_next := game.snake.body[0] + game.snake.direction
-	check.expect_false(pit == projected_next, "a pit is not placed directly ahead of the snake")
-	for segment in game.snake.body:
-		var distance := absi(pit.x - segment.x) + absi(pit.y - segment.y)
-		check.expect_true(distance >= rules.pit_safe_distance_cells, "a pit keeps its safe distance")
-		check.expect_false(pit.x == segment.x and pit.y > segment.y, "a pit avoids cells below the snake")
+	var rows := {}
+	for random_seed in 200:
+		var random := RandomNumberGenerator.new()
+		random.seed = random_seed
+		var game := SnakeGame.new(rules, random, GameMode.Value.PITFALL)
+		game.reset()
+		game.food_cell = game.snake.body[0] + Vector2i.RIGHT
+		game.request_direction(Vector2i.RIGHT)
+		check.expect_equal(game.step(), SnakeGame.StepResult.ATE_FOOD, "Pitfall still awards eaten food")
+		check.expect_equal(game.obstacle_cells.size(), 1, "Pitfall adds one pit at the configured cadence")
+		var pit := game.obstacle_cells[0]
+		var head := game.snake.body[0]
+		check.expect_false(pit.y == head.y and pit.x > head.x, "no pit appears in front of the snake")
+		for segment in game.snake.body:
+			var distance := absi(pit.x - segment.x) + absi(pit.y - segment.y)
+			check.expect_true(distance >= rules.pit_safe_distance_cells, "a pit keeps its safe distance")
+		rows[pit.y] = true
+	check.expect_equal(rows.size(), rules.rows, "pits can appear in every row")
 
-func _pitfall_keeps_the_buffered_turn_open_when_space_is_tight() -> void:
+## A pit beside others could close off a corner or leave a single way into it.
+func _pitfall_never_leaves_a_dead_end() -> void:
+	var rules := GameRules.new().for_world(WorldSize.Value.SMALL)
+	for random_seed in 6:
+		var random := RandomNumberGenerator.new()
+		random.seed = random_seed
+		var game := SnakeGame.new(rules, random, GameMode.Value.PITFALL)
+		game.reset()
+		game.food_cell = Vector2i(-1, -1)
+		for pit in 40:
+			game._place_pit()
+		check.expect_true(game.obstacle_cells.size() > 20, "crowded boards still get pits")
+		var pits: Dictionary[Vector2i, bool] = {}
+		for pit in game.obstacle_cells:
+			pits[pit] = true
+		check.expect_equal(
+			TestRoutes.cells_that_cut(game.board.size, pits, game.snake.body[0]), [] as Array[Vector2i],
+			"every place keeps two ways out between pits"
+		)
+
+func _pitfall_leaves_a_pit_out_when_there_is_no_room() -> void:
 	var rules := GameRules.new()
 	rules.columns = 5
 	rules.rows = 5
@@ -162,16 +186,16 @@ func _pitfall_keeps_the_buffered_turn_open_when_space_is_tight() -> void:
 	var spawn := game.snake.body[0]
 	var meal := spawn + Vector2i.RIGHT
 	var next_cell := meal + Vector2i.UP
-	var straight_ahead := meal + Vector2i.RIGHT
-	for cell in game.board.available_cells([spawn, meal, next_cell, straight_ahead]):
+	var beside := meal + Vector2i.RIGHT
+	for cell in game.board.available_cells([spawn, meal, next_cell, beside]):
 		game.obstacle_cells.append(cell)
+	var pits := game.obstacle_cells.duplicate()
 	game.food_cell = meal
 	game.request_direction(Vector2i.RIGHT)
 	game.request_direction(Vector2i.UP)
-	check.expect_equal(game.step(), SnakeGame.StepResult.ATE_FOOD, "the meal creates a pit between the two remaining cells")
-	check.expect_true(game.is_cell_blocked(straight_ahead), "the pit takes the cell the snake is no longer heading toward")
-	check.expect_false(game.is_cell_blocked(next_cell), "the queued turn retains the last free cell")
-	check.expect_equal(game.step(), SnakeGame.StepResult.FILLED_BOARD, "the queued turn can reach the last meal")
+	check.expect_equal(game.step(), SnakeGame.StepResult.ATE_FOOD, "the meal is due a pit with two cells left")
+	check.expect_equal(game.obstacle_cells, pits, "no pit takes the last ways out")
+	check.expect_equal(game._cells_ahead_of_snake().keys(), [next_cell], "the snake's way follows its queued turn")
 
 func _obstacle_worlds_are_seeded_and_protect_the_spawn() -> void:
 	var first := _new_game(Vector2i(23, 18), 11, GameMode.Value.OBSTACLES, 777)

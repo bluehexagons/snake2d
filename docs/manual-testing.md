@@ -11,6 +11,7 @@ Headless tests verify rules and scene behavior, but cannot establish real-device
 | Controller at rest | Move the mouse during a round with a controller connected and untouched | Neutral/deadzone/unmapped axes do not hide the mouse cursor; mapped stick movement still switches to controller input |
 | World size | Pick each world size on the main menu and play every mode in it. Change the size on the layout screen, use New Layout, then reopen the game | The whole board stays in view at each size. The main menu and layout screen agree, New Layout keeps the size, and so does reopening the game. Each size has its own list in High Scores. |
 | Obstacles difficulty | Open Difficulty and layout, pick each difficulty and shuffle a few times. Play one, use New Layout, then reopen the game | The walls get denser from Easy to Expert, Easy walls have no corners and only Expert builds rooms. New Layout keeps the difficulty, and so does reopening the game. Each difficulty has its own list in High Scores. |
+| Pitfall pits | Play Pitfall in a Small world until about ten pits are out | A new pit never appears straight ahead of the snake, and every gap between pits has a second way out |
 | Layout seeds | Open Difficulty and layout, shuffle, type a seed, paste text such as "Seed 48213", and paste an oversized number | The preview follows each change. Only digits stay, up to nine, and Play starts the previewed walls. |
 | Web touch seed entry | On a phone, open Difficulty and layout, tap the Seed field, replace the seed, dismiss the keyboard and play | The numeric keyboard opens and the round builds the previewed walls. The pause menu shows the seed. |
 | Fast menu changes | Open Options and immediately go back; press Start then immediately move or pause | Fading panels cannot take focus, activate buttons, or swallow gameplay input |
@@ -511,12 +512,14 @@ per round:
 | Walls | Small, 17×13 | Normal, 23×18 | Large, 33×26 |
 | --- | --- | --- | --- |
 | None (Classic) | 26.9 | 37.8 | 55.1 |
-| Pitfall | 9.9 | 11.8 | 13.5 |
+| Pitfall | 23.0 | 32.5 | 45.7 |
 | Easy | 21.9 | 30.2 | 44.7 |
 | Normal | 17.5 | 25.8 | 35.4 |
 | Hard | 14.6 | 21.9 | 29.1 |
 | Expert | 11.8 | 15.2 | 22.5 |
 
+- The Pitfall row first read 9.9, 11.8 and 13.5. That player never saw new pits and
+  ran into them, so the row was measured again with one that does.
 - Compared with an open board of the same size, the player kept 80% to 81% of its
   meals on Easy, 64% to 68% on Normal, 53% to 58% on Hard and 40% to 44% on Expert.
   With the same share of wall at every size, Hard ranged from 47% to 68%.
@@ -538,3 +541,40 @@ per round:
   Classic score from the published 1.3.15 build appeared under Normal.
 - Still unverified: how the sizes feel to people, and whether Large is comfortable
   to follow on a real phone.
+
+## Layout and pit placement — 2026-12-30
+
+Godot 4.8 stable on Debian 13, with the changes accompanying this record. The
+scripted player from the previous records, average meals per round:
+
+| Walls | Small, 17×13 | Normal, 23×18 | Large, 33×26 |
+| --- | --- | --- | --- |
+| None (Classic) | 26.9 | 38.5 | 54.6 |
+| Pitfall | 23.3 | 31.8 | 45.4 |
+| Easy | 21.1 | 30.1 | 42.3 |
+| Normal | 18.0 | 26.2 | 35.9 |
+| Hard | 14.3 | 21.3 | 31.0 |
+| Expert | 11.9 | 15.8 | 23.7 |
+
+- The player kept 77% to 78% of its open-board meals on Easy, 66% to 68% on Normal,
+  53% to 57% on Hard and 41% to 44% on Expert. Each average covers 19 to 106 seeds
+  with 20 rounds each. Large halls still vary the most between seeds, by 6.9 meals
+  (standard deviation) over 22 layouts.
+- Before the change, 40% to 50% of Pitfall rounds in a Small or Normal world with ten
+  or more pits had a spot with one way out, and 3% of Small rounds had cells sealed
+  off. A pit appeared straight ahead within six cells about once in seven Small
+  rounds. A separate check that closes every cell in turn now finds none of these.
+- Pits used to favor the top of the board. The top sixth held 27% to 28% of them and
+  the bottom sixth 10% to 13%. They now spread evenly.
+- Placing a pit took at most 1.3 ms for the first 40. On a Large board that is almost
+  full, after about 380 pits, one took 129 ms.
+- Up to 12% of seeds used to give up on their arrangement and scatter walls. In 200
+  seeds for each size and difficulty, only 2 of 30 Small Normal Gates seeds still do.
+- The largest empty square in a Large Halls layout went from 22 cells wide to 16.
+- Generating a layout took 1 to 6 ms (median) and 31 ms at most. Before, one in
+  twenty took more than 25 to 40 ms on the Normal board.
+- All source suites, the composed-scene smoke, the Bash tooling tests and the
+  packaged Web check passed. 288 layouts were reviewed as pictures. In Chrome
+  emulating a 390×844 phone, a Large Classic and a Small Obstacles round started
+  and paused by touch without errors.
+- Still unverified: how the new walls and pits feel to people.

@@ -138,39 +138,55 @@ func _choose_food_cell() -> Vector2i:
 		return Vector2i(-1, -1)
 	return reachable_candidates[_random.randi_range(0, reachable_candidates.size() - 1)]
 
+## Adds a pit where the player has time to see it and a way around it. When no cell
+## offers both, the board has no room and the pit is left out.
 func _place_pit() -> void:
 	var occupied := snake.body.duplicate()
 	occupied.append_array(obstacle_cells)
 	if food_cell != Vector2i(-1, -1):
 		occupied.append(food_cell)
-	var candidates := board.available_cells(occupied)
-	if candidates.is_empty():
-		return
-
-	var next_cell := snake.next_head_cell()
+	var ahead := _cells_ahead_of_snake()
 	var nearby := _cells_near_snake()
-	var top_row_by_column: Dictionary[int, int] = {}
-	for segment in snake.body:
-		top_row_by_column[segment.x] = mini(top_row_by_column.get(segment.x, board.size.y), segment.y)
-	var preferred: Array[Vector2i] = []
-	var not_near: Array[Vector2i] = []
-	for cell in candidates:
-		if cell == next_cell or nearby.has(cell):
+	var clear: Array[Vector2i] = []
+	var close: Array[Vector2i] = []
+	for cell in board.available_cells(occupied):
+		if ahead.has(cell):
 			continue
-		not_near.append(cell)
-		if cell.y <= top_row_by_column.get(cell.x, board.size.y):
-			preferred.append(cell)
+		if nearby.has(cell):
+			close.append(cell)
+		else:
+			clear.append(cell)
+	# A long snake is near every free cell, so late pits may appear beside it.
+	for pool: Array[Vector2i] in [clear, close]:
+		while not pool.is_empty():
+			var index := _random.randi_range(0, pool.size() - 1)
+			if _leaves_two_ways(pool[index]):
+				obstacle_cells.append(pool[index])
+				return
+			pool[index] = pool[-1]
+			pool.pop_back()
 
-	var pool := preferred
-	if pool.is_empty():
-		pool = not_near
-	if pool.is_empty():
-		for cell in candidates:
-			if cell != next_cell:
-				pool.append(cell)
-	if pool.is_empty():
-		pool = candidates
-	obstacle_cells.append(pool[_random.randi_range(0, pool.size() - 1)])
+## The row or column in front of the head, up to the first obstacle.
+func _cells_ahead_of_snake() -> Dictionary[Vector2i, bool]:
+	var ahead: Dictionary[Vector2i, bool] = {}
+	var cell := snake.next_head_cell()
+	while board.contains(cell) and cell not in obstacle_cells:
+		ahead[cell] = true
+		cell += snake.queued_direction
+	return ahead
+
+func _leaves_two_ways(pit: Vector2i) -> bool:
+	# A pit can only narrow a route together with another pit or an edge. Two free
+	# cells between them leave space to pass, so most pits need no search.
+	var stands_alone := Rect2i(Vector2i.ZERO, board.size).grow(-2).has_point(pit)
+	for obstacle in obstacle_cells:
+		var away := (obstacle - pit).abs()
+		stands_alone = stands_alone and maxi(away.x, away.y) > 2
+	if stands_alone:
+		return true
+	var blocked := obstacle_cells.duplicate()
+	blocked.append(pit)
+	return BoardRoutes.has_two_ways_everywhere(board.size, blocked, snake.body[0])
 
 func _cells_near_snake() -> Dictionary[Vector2i, bool]:
 	# Expand one Manhattan-distance ring at a time from the whole snake.

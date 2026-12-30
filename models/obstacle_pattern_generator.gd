@@ -36,7 +36,9 @@ const SHAPED_AREAS: Array[Arrangement] = [Arrangement.RING, Arrangement.BAND, Ar
 
 ## `wall_percent` is the share of the board that is wall. Walls that run right across
 ## or crowd into one area block more routes, so those layouts use `blocking_percent`.
-## `gap` is the narrowest passage between two walls, or a wall and the edge.
+## `gap` is the narrowest passage between two walls, or a wall and the edge. It follows
+## the size of the board down to `smallest_gap`. A snake cannot turn around in a
+## passage one cell wide, so the gentler levels never have one.
 ## `area_percent` is the share of the board that a ring, band or clearing may use for
 ## walls. The rest stays open and gives the layout its overall shape.
 ## `lengths` lists size ranges for loose walls. A layout uses one, so some have many
@@ -47,6 +49,7 @@ const LEVELS := {
 		"wall_percent": 5,
 		"blocking_percent": 5,
 		"gap": 3,
+		"smallest_gap": 2,
 		"area_percent": 70,
 		"lengths": [Vector2i(2, 7)],
 		"openings": Vector2i(4, 5),
@@ -59,6 +62,7 @@ const LEVELS := {
 		"wall_percent": 8,
 		"blocking_percent": 8,
 		"gap": 2,
+		"smallest_gap": 2,
 		"area_percent": 70,
 		"lengths": [Vector2i(2, 4), Vector2i(2, 7), Vector2i(4, 8)],
 		"openings": Vector2i(3, 4),
@@ -72,6 +76,7 @@ const LEVELS := {
 		"wall_percent": 11,
 		"blocking_percent": 10,
 		"gap": 2,
+		"smallest_gap": 1,
 		"area_percent": 75,
 		"lengths": [Vector2i(2, 4), Vector2i(2, 8), Vector2i(5, 8)],
 		"openings": Vector2i(2, 4),
@@ -83,11 +88,13 @@ const LEVELS := {
 	},
 	ObstacleDifficulty.Value.EXPERT: {
 		"wall_percent": 16,
-		"blocking_percent": 11,
+		"blocking_percent": 13,
 		"gap": 1,
+		"smallest_gap": 1,
 		"lengths": [Vector2i(2, 4), Vector2i(2, 7)],
 		"openings": Vector2i(2, 2),
-		"shapes": [Shape.BAR, Shape.ELBOW, Shape.TEE, Shape.STEP, Shape.CUP],
+		# Simpler walls between the rooms, so the rooms stand out.
+		"shapes": [Shape.BAR, Shape.ELBOW, Shape.CUP],
 		"arrangements": [Arrangement.ROOMS, Arrangement.HALLS],
 	},
 }
@@ -103,9 +110,13 @@ const MAX_WALL_PERCENT := 18
 const SPAWN_CLEARANCE := 3
 const MIN_ROOM_INSIDE := 3
 const MAX_ATTEMPTS := 36
-const PLACEMENT_TRIES := 60
-const SPOT_TRIES := 16
-const NOWHERE := Vector2i(-1, -1)
+const ROOM_TRIES := 60
+## A layout is full once this many loose walls in a row found no place.
+const MAX_MISSES := 24
+## How many spots a scattered wall compares to find one away from the others.
+const SCATTER_CHOICES := 4
+## A wall between two halls gets another doorway for each stretch this long.
+const DOORWAY_SPACING := 10
 ## A board this large holds about as many walls as there are different shapes, so
 ## larger ones may use each outline again.
 const CELLS_PER_COPY := 1200
@@ -124,16 +135,17 @@ var _fewest_walls: int
 var _most_walls: int
 
 var _walls: Dictionary[Vector2i, bool] = {}
-## Wall cells plus the cells around them that must stay free.
-var _reserved: Dictionary[Vector2i, bool] = {}
+## One byte for each cell, column by column. It is 1 where no loose wall may stand:
+## near the start, in the open area, on another wall or in the space around it.
+var _closed := PackedByteArray()
+## The closed cells before any wall stands.
+var _closed_at_first := PackedByteArray()
 ## How many walls have each outline.
-var _outlines: Dictionary[String, int] = {}
+var _outlines: Dictionary[Array, int] = {}
 var _arrangement: Arrangement
 var _lengths: Vector2i
 ## Where a band runs, or the open corner or side of a clearing.
 var _direction: Vector2i
-## Cells that loose walls leave open to give the layout its shape.
-var _open_area: Dictionary[Vector2i, bool] = {}
 
 static func generate(
 	board_size: Vector2i,
@@ -154,7 +166,8 @@ func _init(
 	_random.seed = world_seed * ObstacleDifficulty.ALL.size() + difficulty
 	_level = LEVELS[difficulty]
 	# Boards too small for the usual spacing get narrower passages.
-	_gap = clampi((mini(board_size.x, board_size.y) - 4) / 4, 1, _by_side(_level.gap))
+	var usual_gap := maxi(_by_side(_level.gap), _level.smallest_gap)
+	_gap = clampi((mini(board_size.x, board_size.y) - 4) / 4, 1, usual_gap)
 
 func _generate() -> Dictionary:
 	_arrangement = _pick(_level.arrangements)
@@ -166,7 +179,7 @@ func _generate() -> Dictionary:
 	_direction = _pick(DIRECTIONS)
 	var lengths: Vector2i = _pick(_level.lengths)
 	_lengths = Vector2i(maxi(2, _by_side(lengths.x)), maxi(4, _by_side(lengths.y)))
-	_open_area = _find_open_area()
+	_close_start_and_open_area(_level.get("area_percent", 100))
 	var best: Dictionary[Vector2i, bool] = {}
 	var best_arrangement := _arrangement
 	for attempt in MAX_ATTEMPTS:
@@ -174,16 +187,19 @@ func _generate() -> Dictionary:
 			# Some seeds and small boards have no space for the arrangement. The first
 			# one in each level fits almost anywhere.
 			_arrangement = _level.arrangements[0]
-			_open_area = _find_open_area()
+			_close_start_and_open_area(100)
 			_set_wall_budget(_level.wall_percent)
+		elif attempt > 0 and _arrangement in SHAPED_AREAS:
+			# A small board may need more of its area to fit the walls.
+			_close_start_and_open_area(mini(100, _level.area_percent + attempt * 3))
 		_walls = {}
-		_reserved = _open_area.duplicate()
+		_closed = _closed_at_first.duplicate()
 		_outlines = {}
 		if not _build():
 			continue
 		if _walls.size() > _most_walls or _walls.size() <= best.size():
 			continue
-		if not _has_two_ways_everywhere():
+		if not BoardRoutes.has_two_ways_everywhere(_size, _walls.keys(), _spawn):
 			continue
 		best = _walls
 		best_arrangement = _arrangement
@@ -222,30 +238,35 @@ func _build() -> bool:
 		Arrangement.ROOMS:
 			_build_rooms()
 		Arrangement.HALLS:
-			_build_halls()
+			if not _build_halls():
+				return false
 	if _arrangement in LONG_WALLS:
 		_clear_crumbs()
-		if not _claim_outlines(_walls):
+		# Halls divide the board with long lines, and the pieces between two doorways
+		# still read as one line.
+		if not _claim_outlines(_walls, _arrangement == Arrangement.HALLS):
 			return false
 	_fill()
 	return true
 
-## Adds loose walls until the board holds enough.
+## Adds loose walls until the board holds enough or has no space for another.
 func _fill() -> void:
 	var bar_upright := _random.randi_range(0, 1) == 1
-	for attempt in PLACEMENT_TRIES * _by_area(1):
-		if _walls.size() >= _fewest_walls:
-			break
+	var misses := 0
+	while _walls.size() < _fewest_walls and misses < MAX_MISSES:
+		misses += 1
 		var length := mini(_in_range(_lengths), _longest_piece())
 		var shape: Shape = _pick(_level.shapes) if length > 2 else Shape.BAR
 		var piece := _turned(_shape_cells(shape, length))
 		if shape != Shape.BAR:
-			_place(piece)
+			if _place(piece):
+				misses = 0
 			continue
 		# Alternate straight walls, because stacks of parallel ones look repeated.
 		if (_extent(piece).y > 1) != bar_upright:
 			piece = _transformed(piece, 4)
 		if _place(piece):
+			misses = 0
 			bar_upright = not bar_upright
 
 ## Runs long walls across the board and cuts openings into them.
@@ -288,12 +309,10 @@ func _build_rooms() -> void:
 		# Start inside a larger room.
 		var room_size := Vector2i(inside + 2 + _random.randi_range(0, 2), inside + 2)
 		var room := _room_cells(room_size)
-		var origin := _spawn - room_size / 2
-		if _fits(room, origin) and _claim_outlines(room):
-			_place_at(room, origin)
+		if _place_at(room, _spawn - room_size / 2):
 			rooms += 1
-	var wanted := _random.randi_range(_by_area(1), maxi(2, _by_area(2)))
-	for attempt in PLACEMENT_TRIES:
+	var wanted := _random.randi_range(_by_area(2), maxi(2, _by_area(3)))
+	for attempt in ROOM_TRIES:
 		if rooms >= wanted:
 			break
 		var room := _room_cells(Vector2i(
@@ -302,38 +321,97 @@ func _build_rooms() -> void:
 		if _place(_turned(room)):
 			rooms += 1
 
-## Divides the whole board into rooms joined by doorways.
-func _build_halls() -> void:
-	var size := _size if _runs_upright else Vector2i(_size.y, _size.x)
-	var spawn := _spawn if _runs_upright else Vector2i(_spawn.y, _spawn.x)
-	var cells: Array[Vector2i] = []
-	var walls := _line_places(size.x, _random.randi_range(1, 2), spawn.x)
-	walls.sort()
-	var left := -1
-	for wall: int in walls + ([size.x] as Array[int]):
-		if wall < size.x:
-			for y in _line_with_openings(0, size.y - 1, _by_side(3)):
-				cells.append(Vector2i(wall, y))
-		var holds_spawn := spawn.x + SPAWN_CLEARANCE > left and spawn.x - SPAWN_CLEARANCE < wall
-		var avoid := spawn.y if holds_spawn else -size.y
-		for y in _line_places(size.y, _random.randi_range(1, 2), avoid):
-			for x in _line_with_openings(left + 1, wall - 1, 2 if wall - left > 8 else 1):
-				cells.append(Vector2i(x, y))
-		left = wall
-	for cell in cells:
-		_add(cell if _runs_upright else Vector2i(cell.y, cell.x))
+## Divides the whole board into halls and opens doorways between neighbors.
+func _build_halls() -> bool:
+	var halls: Array[Rect2i] = [Rect2i(Vector2i.ZERO, _size)]
+	var wanted := _random.randi_range(_by_side(3), _by_side(4))
+	while halls.size() < wanted and _divide_a_hall(halls):
+		pass
 
-## Picks places for parallel walls that leave room between them, and around `avoid`.
-func _line_places(depth: int, count: int, avoid := -100) -> Array[int]:
+	var hall_at: Dictionary[Vector2i, int] = {}
+	for index in halls.size():
+		for x in range(halls[index].position.x, halls[index].end.x):
+			for y in range(halls[index].position.y, halls[index].end.y):
+				hall_at[Vector2i(x, y)] = index
+	# The wall cells between each pair of halls, in order along the wall. Cells where
+	# two walls meet have a wall on one side, so no doorway opens into them.
+	var dividers: Array[Vector2i] = []
+	var shared: Dictionary[Vector2i, Array] = {}
+	for x in _size.x:
+		for y in _size.y:
+			var cell := Vector2i(x, y)
+			if hall_at.has(cell):
+				continue
+			dividers.append(cell)
+			for step: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+				if hall_at.has(cell - step) and hall_at.has(cell + step):
+					var pair := Vector2i(hall_at[cell - step], hall_at[cell + step])
+					shared.get_or_add(pair, []).append(cell)
+
+	var doorways := PackedInt32Array()
+	doorways.resize(halls.size())
+	var open: Dictionary[Vector2i, bool] = {}
+	for pair in shared:
+		var wall: Array = shared[pair]
+		var count := 1 + wall.size() / DOORWAY_SPACING
+		for index in count:
+			var width := _in_range(_level.openings)
+			var first := wall.size() * index / count + 1
+			var last := wall.size() * (index + 1) / count - 1 - width
+			if last < first:
+				continue
+			var start := _random.randi_range(first, last)
+			for offset in width:
+				open[wall[start + offset]] = true
+			doorways[pair.x] += 1
+			doorways[pair.y] += 1
+	# A hall with a single doorway would trap a long snake.
+	for count in doorways:
+		if count < 2:
+			return false
+	for cell in dividers:
+		if not open.has(cell):
+			_add(cell)
+	return true
+
+## Splits the largest hall that has space for a wall. Returns false when none has.
+func _divide_a_hall(halls: Array[Rect2i]) -> bool:
+	var by_area := range(halls.size())
+	by_area.sort_custom(func(a: int, b: int) -> bool:
+		var difference := halls[a].get_area() - halls[b].get_area()
+		return difference > 0 or (difference == 0 and a < b)
+	)
+	for index: int in by_area:
+		var hall := halls[index]
+		var longer := Vector2i.AXIS_X if hall.size.x >= hall.size.y else Vector2i.AXIS_Y
+		for axis: int in [longer, 1 - longer]:
+			var places: Array[int] = []
+			var inside := maxi(MIN_ROOM_INSIDE, hall.size[axis] / 5)
+			for place in range(hall.position[axis] + inside, hall.end[axis] - inside):
+				var nearest := _spawn.clamp(hall.position, hall.end - Vector2i.ONE)
+				nearest[axis] = place
+				if not _is_in_front_of_start(nearest):
+					places.append(place)
+			if places.is_empty():
+				continue
+			var place: int = _pick(places)
+			var beyond := hall
+			beyond.position[axis] = place + 1
+			beyond.size[axis] = hall.end[axis] - place - 1
+			hall.size[axis] = place - hall.position[axis]
+			halls[index] = hall
+			halls.append(beyond)
+			return true
+	return false
+
+## Picks places for parallel walls that leave room between them.
+func _line_places(depth: int, count: int) -> Array[int]:
 	var places: Array[int] = []
 	for attempt in count * 10:
 		if places.size() == count:
 			break
 		var place := _random.randi_range(MIN_ROOM_INSIDE, depth - 1 - MIN_ROOM_INSIDE)
-		var clear := absi(place - avoid) > SPAWN_CLEARANCE
-		for other in places:
-			clear = clear and absi(place - other) > MIN_ROOM_INSIDE
-		if clear:
+		if places.all(func(other: int) -> bool: return absi(place - other) > MIN_ROOM_INSIDE):
 			places.append(place)
 	return places
 
@@ -382,8 +460,9 @@ func _room_cells(room_size: Vector2i) -> Array[Vector2i]:
 	for y in room_size.y:
 		ring[Vector2i(0, y)] = true
 		ring[Vector2i(last.x, y)] = true
-	var side := _random.randi_range(0, 3)
+	var sides: Array[int] = [0, 1, 2, 3]
 	for doorway in _random.randi_range(2, 3 if room_size.x > 6 else 2):
+		var side: int = sides.pop_at(_random.randi_range(0, sides.size() - 1))
 		var along := last.x if side % 2 == 0 else last.y
 		# Leave at least two blocks on each side, so corners keep their shape.
 		var width := mini(_in_range(_level.openings), along - 3)
@@ -394,7 +473,6 @@ func _room_cells(room_size: Vector2i) -> Array[Vector2i]:
 				1: ring.erase(Vector2i(last.x, start + offset))
 				2: ring.erase(Vector2i(start + offset, last.y))
 				3: ring.erase(Vector2i(0, start + offset))
-		side = (side + _random.randi_range(1, 2)) % 4
 	var cells: Array[Vector2i] = ring.keys()
 	return cells
 
@@ -422,42 +500,88 @@ static func _extent(cells: Array[Vector2i]) -> Vector2i:
 		extent = extent.max(cell + Vector2i.ONE)
 	return extent
 
+static func _corner(cells: Array[Vector2i]) -> Vector2i:
+	var corner := cells[0]
+	for cell in cells:
+		corner = corner.min(cell)
+	return corner
+
 # Placement
 
-## Adds the piece somewhere at random. Returns false when it does not fit or the
-## layout already has a wall like it.
+## Adds the piece on a random spot where it fits. Returns false when there is none or
+## the layout already has a wall like it.
 func _place(piece: Array[Vector2i]) -> bool:
-	var room := _size - _extent(piece)
-	if room.x < 0 or room.y < 0 or _walls.size() + piece.size() > _most_walls:
+	if _walls.size() + piece.size() > _most_walls:
 		return false
-	for attempt in SPOT_TRIES:
-		var origin := Vector2i(_random.randi_range(0, room.x), _random.randi_range(0, room.y))
-		if _fits(piece, origin):
-			if not _claim_outlines(piece):
-				return false
-			_place_at(piece, origin)
-			return true
-	return false
+	var spots := _spots_for(piece)
+	if spots.is_empty():
+		return false
+	var origin: Vector2i = _pick(spots)
+	if _arrangement == Arrangement.SCATTER:
+		# The best of a few spreads the walls out, with less regular results than the
+		# best of all.
+		for choice in SCATTER_CHOICES - 1:
+			var other: Vector2i = _pick(spots)
+			if _distance_to_walls(piece, other) > _distance_to_walls(piece, origin):
+				origin = other
+	return _place_at(piece, origin)
 
-## Finds the cells farthest from the ring or band, or nearest the open side.
-func _find_open_area() -> Dictionary[Vector2i, bool]:
-	var open: Dictionary[Vector2i, bool] = {}
+func _place_at(piece: Array[Vector2i], origin: Vector2i) -> bool:
+	if not _claim_outlines(piece):
+		return false
+	for cell in piece:
+		_walls[origin + cell] = true
+		_close_around(origin + cell)
+	return true
+
+func _spots_for(piece: Array[Vector2i]) -> Array[Vector2i]:
+	var offsets := PackedInt32Array()
+	for cell in piece:
+		offsets.append(cell.x * _size.y + cell.y)
+	var spots: Array[Vector2i] = []
+	var last := _size - _extent(piece) - Vector2i(_gap, _gap)
+	for x in range(_gap, last.x + 1):
+		for y in range(_gap, last.y + 1):
+			var corner := x * _size.y + y
+			var fits := true
+			for offset in offsets:
+				if _closed[corner + offset]:
+					fits = false
+					break
+			if fits:
+				spots.append(Vector2i(x, y))
+	return spots
+
+func _distance_to_walls(piece: Array[Vector2i], origin: Vector2i) -> int:
+	var nearest := _size.length_squared()
+	for cell in piece:
+		for wall in _walls:
+			nearest = mini(nearest, wall.distance_squared_to(origin + cell))
+	return nearest
+
+## Closes the cells around the start, and those farthest from the ring or band or
+## nearest the open side of a clearing.
+func _close_start_and_open_area(area_percent: int) -> void:
+	_closed_at_first = PackedByteArray()
+	_closed_at_first.resize(_size.x * _size.y)
+	for x in _size.x:
+		for y in _size.y:
+			_closed_at_first[x * _size.y + y] = int(_is_near_spawn(Vector2i(x, y)))
 	if _arrangement not in SHAPED_AREAS:
-		return open
+		return
 	var distances: Dictionary[Vector2i, int] = {}
 	for x in range(_gap, _size.x - _gap):
 		for y in range(_gap, _size.y - _gap):
 			distances[Vector2i(x, y)] = _distance_from_arrangement(Vector2i(x, y))
 	# A tiny board can be all edge, with nowhere to put a wall.
 	if distances.is_empty():
-		return open
+		return
 	var sorted := distances.values()
 	sorted.sort()
-	var reach: int = sorted[(sorted.size() - 1) * _level.area_percent / 100]
+	var reach: int = sorted[(sorted.size() - 1) * area_percent / 100]
 	for cell in distances:
 		if distances[cell] > reach:
-			open[cell] = true
-	return open
+			_closed_at_first[cell.x * _size.y + cell.y] = 1
 
 func _distance_from_arrangement(cell: Vector2i) -> int:
 	# Measured from the middle of the board in half cells.
@@ -474,26 +598,17 @@ func _distance_from_arrangement(cell: Vector2i) -> int:
 		_:
 			return 0
 
-func _fits(piece: Array[Vector2i], origin: Vector2i) -> bool:
-	for cell in piece:
-		if not _can_hold_wall(origin + cell):
-			return false
-	return true
-
-func _place_at(piece: Array[Vector2i], origin: Vector2i) -> void:
-	for cell in piece:
-		_walls[origin + cell] = true
-		_reserve_around(origin + cell, _reserved)
-
 ## Records the outline of every separate wall in the cells. Returns false and records
 ## nothing when the layout already has as many walls like one of them as it may.
-func _claim_outlines(cells: Variant) -> bool:
+func _claim_outlines(cells: Variant, repeats_straight := false) -> bool:
 	var claimed := _outlines.duplicate()
 	var allowed := 1 + _size.x * _size.y / CELLS_PER_COPY
 	for wall in _separate_walls(cells):
 		var outline := _outline(wall)
 		claimed[outline] = claimed.get(outline, 0) + 1
-		if claimed[outline] > allowed:
+		var extent := _extent(wall) - _corner(wall)
+		var is_straight := extent.x == 1 or extent.y == 1
+		if claimed[outline] > allowed and not (repeats_straight and is_straight):
 			return false
 	_outlines = claimed
 	return true
@@ -516,30 +631,21 @@ static func _separate_walls(cells: Variant) -> Array[Array]:
 		walls.append(wall)
 	return walls
 
-## Names a shape so that turning, mirroring or moving it gives the same name.
-static func _outline(wall: Array[Vector2i]) -> String:
-	var origin := wall[0]
-	for cell in wall:
-		origin = origin.min(cell)
+## Describes a shape so that turning, mirroring or moving it gives the same result.
+static func _outline(wall: Array[Vector2i]) -> Array[int]:
+	var origin := _corner(wall)
 	var at_origin: Array[Vector2i] = []
 	for cell in wall:
 		at_origin.append(cell - origin)
-	var outline := ""
+	var outline: Array[int] = []
 	for way in 8:
-		var cells := _transformed(at_origin, way)
-		cells.sort()
-		var candidate := str(cells)
+		var candidate: Array[int] = []
+		for cell in _transformed(at_origin, way):
+			candidate.append(cell.x * 1024 + cell.y)
+		candidate.sort()
 		if outline.is_empty() or candidate < outline:
 			outline = candidate
 	return outline
-
-func _can_hold_wall(cell: Vector2i) -> bool:
-	return (
-		cell.x >= _gap and cell.y >= _gap
-		and cell.x < _size.x - _gap and cell.y < _size.y - _gap
-		and not _reserved.has(cell)
-		and not _is_near_spawn(cell)
-	)
 
 func _is_near_spawn(cell: Vector2i) -> bool:
 	var away := (cell - _spawn).abs()
@@ -549,10 +655,16 @@ func _is_near_spawn(cell: Vector2i) -> bool:
 	var is_smaller := mini(_size.x, _size.y) < TUNED_SIDE
 	return away.x + away.y <= SPAWN_CLEARANCE - int(is_smaller and not straight_ahead)
 
+## Long walls keep a little more distance. They would only touch the tip of the usual
+## space, which leaves a hole one cell wide.
+func _is_in_front_of_start(cell: Vector2i) -> bool:
+	var away := (cell - _spawn).abs()
+	return maxi(away.x, away.y) <= SPAWN_CLEARANCE and away.x + away.y <= SPAWN_CLEARANCE + 1
+
 func _add(cell: Vector2i) -> void:
-	if Rect2i(Vector2i.ZERO, _size).has_point(cell) and not _is_near_spawn(cell):
+	if Rect2i(Vector2i.ZERO, _size).has_point(cell) and not _is_in_front_of_start(cell):
 		_walls[cell] = true
-		_reserve_around(cell, _reserved)
+		_close_around(cell)
 
 ## Two openings close together can leave a single block between them.
 func _clear_crumbs() -> void:
@@ -560,59 +672,10 @@ func _clear_crumbs() -> void:
 		if not SnakeState.CARDINAL_DIRECTIONS.any(func(step: Vector2i) -> bool: return _walls.has(cell + step)):
 			_walls.erase(cell)
 
-func _reserve_around(cell: Vector2i, reserved: Dictionary[Vector2i, bool]) -> void:
-	for x in range(cell.x - _gap, cell.x + _gap + 1):
-		for y in range(cell.y - _gap, cell.y + _gap + 1):
-			reserved[Vector2i(x, y)] = true
-
-# Checks
-
-## Returns whether the free cells stay connected after closing any one of them.
-## This is a depth-first search for cut cells (Tarjan's algorithm) without recursion.
-func _has_two_ways_everywhere() -> bool:
-	# A blocked border lets the search look at every neighbor without bounds checks.
-	var stride := _size.y + 2
-	var order := PackedInt32Array()
-	order.resize((_size.x + 2) * stride)
-	order.fill(-1)
-	var free := 0
-	for x in _size.x:
-		for y in _size.y:
-			if not _walls.has(Vector2i(x, y)):
-				order[(x + 1) * stride + y + 1] = 0
-				free += 1
-	var earliest := order.duplicate()
-	var next_neighbor := order.duplicate()
-	var neighbors: Array[int] = [-stride, -1, 1, stride]
-	var root := (_spawn.x + 1) * stride + _spawn.y + 1
-	var root_branches := 0
-	var seen := 1
-	order[root] = seen
-	earliest[root] = seen
-	var path: Array[int] = [root]
-	while not path.is_empty():
-		var cell := path[-1]
-		if next_neighbor[cell] < neighbors.size():
-			var next := cell + neighbors[next_neighbor[cell]]
-			next_neighbor[cell] += 1
-			if order[next] == 0:
-				seen += 1
-				order[next] = seen
-				earliest[next] = seen
-				path.append(next)
-				if cell == root:
-					root_branches += 1
-			elif order[next] > 0:
-				earliest[cell] = mini(earliest[cell], order[next])
-			continue
-		path.pop_back()
-		if path.is_empty():
-			break
-		var parent := path[-1]
-		if parent != root and earliest[cell] >= order[parent]:
-			return false
-		earliest[parent] = mini(earliest[parent], earliest[cell])
-	return seen == free and root_branches <= 1
+func _close_around(cell: Vector2i) -> void:
+	for x in range(maxi(0, cell.x - _gap), mini(_size.x, cell.x + _gap + 1)):
+		for y in range(maxi(0, cell.y - _gap), mini(_size.y, cell.y + _gap + 1)):
+			_closed[x * _size.y + y] = 1
 
 # Random choices
 

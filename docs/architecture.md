@@ -55,7 +55,7 @@ The layers have deliberately different responsibilities:
 
 | Layer | Responsibility | Godot dependency |
 | --- | --- | --- |
-| `SnakeState`, `GridBoard`, `SnakeGame` | Grid rules, modes, collision, growth, food, obstacles, score, timing | `RefCounted`, value types, RNG |
+| `SnakeState`, `GridBoard`, `BoardRoutes`, `SnakeGame` | Grid rules, modes, collision, growth, food, obstacles, score, timing | `RefCounted`, value types, RNG |
 | `Gameplay` | Model ticking, scenes, interpolation, pooling, gameplay audio | `Node2D` and scene tree |
 | `GameSession` | Application state, pause ownership, round lifecycle, high scores | `Node` and `SceneTree.paused` |
 | `UIStateManager` | Visibility, focus, and transitions between UI panels | `Control`, signals, tweens |
@@ -245,9 +245,9 @@ and which shapes and arrangements may appear.
 | Difficulty | Clear cells between walls: Small, Normal, Large | Shapes | Arrangements |
 | --- | --- | --- | --- |
 | Easy | 2, 3, 4 | Straight walls | Scatter, Ring, Band, Clearing |
-| Normal | 1, 2, 3 | Adds elbows | Adds Gates |
+| Normal | 2, 2, 3 | Adds elbows | Adds Gates |
 | Hard | 1, 2, 3 | Adds tees, steps and cups | Adds Winding |
-| Expert | 1, 1, 1 | The same as Hard | Rooms, Halls |
+| Expert | 1, 1, 1 | Straight walls, elbows and cups | Rooms, Halls |
 
 The numbers in `LEVELS` belong to the Normal world, and the generator scales them
 to the board:
@@ -256,23 +256,32 @@ to the board:
   lines, and the way to the next meal is as long as the board is wide. With the
   same share of wall everywhere, Hard was gentle in a Small world and harsh in a
   Large one. Wall never covers more than 18% of a board.
-- Wall lengths, the space between walls, openings and rooms follow the side.
-- The number of rooms and the attempts to place walls follow the area. Halls keep
-  one or two dividing walls each way, so a Large world gets larger halls.
+- Wall lengths, the space between walls, the size of rooms and the number of halls
+  follow the side. The number of rooms follows the area.
+- Openings keep their width, because the snake does too.
+- Easy and Normal always leave two clear cells. A snake cannot turn around in a
+  passage one cell wide.
 - Three cells around the start stay free. In a Small world a wall may stand one cell
   closer, but not straight ahead, or no room would fit beside the start.
 
 An arrangement gives a layout its overall shape. Ring, Band and Clearing keep part
-of the board open. Gates, Winding and Halls start with long walls that have
-openings. No two walls in a layout share an outline, even turned or mirrored,
-because repeated or mirrored walls made different seeds look alike. Boards much
-larger than the default may repeat an outline, since they need more walls than
-there are shapes.
+of the board open. Gates and Winding start with long walls that have openings.
+Rooms places closed rooms with doorways in different sides. Halls divides the
+whole board, largest hall first, and gives every hall at least two doorways. Loose
+walls then fill what is left. For each one the generator lists every spot where it
+fits and picks one at random. It stops when the board has enough wall, or when 24
+walls in a row found no place.
+
+No two walls in a layout share an outline, even turned or mirrored, because
+repeated or mirrored walls made different seeds look alike. There are two
+exceptions. Boards much larger than the default need more walls than there are
+shapes, so they may repeat an outline. In Halls, doorways cut the long walls into
+straight pieces, and those may match.
 
 Every arrangement aims for its level's amount of wall, which keeps two layouts of
-one difficulty comparable. The generator rejects a layout when closing any single
-free cell would cut off part of the board, so there are always two ways out. It
-uses only whole numbers, because rounding can differ between devices.
+one difficulty comparable. `BoardRoutes` rejects a layout when closing any single
+free cell would cut off part of the board, so there are always two ways out. The
+generator uses only whole numbers, because rounding can differ between devices.
 Tests pin the walls of a few seeds because players share them. A change to the
 generator that fails those tests changes shared layouts and belongs in the
 release notes.
@@ -282,12 +291,13 @@ Obstacles, each once per world size. Normal difficulty keeps the `obstacles` key
 and the Normal world keeps every key that earlier versions wrote, so their scores
 stay visible. Those versions ignore the added keys.
 
-Pitfall mode adds a blocked cell at the cadence shown on its menu button. It
-builds the safety radius once by expanding Manhattan-distance rings from the
-snake, then favors cells outside that radius and away from the columns below
-its body.
-It keeps the next cell open, including after a queued turn, whenever another
-cell is available.
+Pitfall mode adds a blocked cell at the cadence shown on its menu button. A pit
+never appears in the row or column ahead of the snake, which follows a queued
+turn. It also has to leave two ways out of every free cell, by the same
+`BoardRoutes` rule as the walls. Among the cells that qualify, the model first
+tries those outside a safety radius around the snake, built by expanding
+Manhattan-distance rings. When no cell qualifies, the board has no room and that
+pit is left out.
 
 On wall-free boards, food placement samples the column-ordered free-cell list
 directly. With walls, a flood fill stores blocked and visited flags in a
