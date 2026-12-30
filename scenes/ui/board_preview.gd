@@ -50,7 +50,7 @@ func _draw() -> void:
 		draw_circle(center, cell * 0.43, ObstacleView.PIT_RIM_COLOR, true, -1.0, true)
 		draw_circle(center, cell * 0.28, ObstacleView.PIT_CENTER_COLOR, true, -1.0, true)
 	for food in food_cells:
-		draw_rect(_cell_rect(board, cell, food, 0.12), FoodView.BASE_COLOR)
+		FoodView.draw_berry(self, _cell_rect(board, cell, food).get_center(), cell, FoodView.BASE_COLOR)
 	for index in snake_cells.size():
 		var color := SnakeView.HEAD_COLOR if index == 0 else Gameplay.BODY_MID_COLOR
 		draw_rect(_cell_rect(board, cell, snake_cells[index]), color)

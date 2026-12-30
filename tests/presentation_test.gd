@@ -55,6 +55,7 @@ func _run() -> void:
 	await process_frame
 	check.expect_true(is_instance_valid(decoration), "starting a round also preserves unrelated siblings")
 	_expect_collision_settles_movement(gameplay, audio)
+	_expect_body_shows_its_path(gameplay)
 	world.free()
 	check.finish(self, "Presentation test")
 
@@ -80,3 +81,20 @@ func _expect_collision_settles_movement(gameplay: Gameplay, audio: RecordingAudi
 	check.expect_equal(audio.moves, 1, "the collision adds no movement cue")
 	check.expect_equal(head.position, head.logical_position, "the dead head settles into its last valid cell")
 	check.expect_false(retracting_tail.visible, "collision finishes the previous tail retraction")
+
+func _expect_body_shows_its_path(gameplay: Gameplay) -> void:
+	gameplay.start_game()
+	# A hairpin: the runs through rows 1 and 2 touch without being connected.
+	gameplay.model.snake.body.assign([
+		Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2), Vector2i(3, 1), Vector2i(2, 1), Vector2i(1, 1),
+	])
+	gameplay.model.food_cell = Vector2i.ZERO
+	gameplay.request_direction(Vector2i.LEFT)
+	gameplay.advance_one_tick()
+	var linked: Array[Array] = []
+	for segment in gameplay.tail_segments:
+		linked.append(segment.get("_links"))
+	check.expect_equal(linked, [
+		[Vector2i.LEFT, Vector2i.RIGHT], [Vector2i.LEFT, Vector2i.RIGHT], [Vector2i.LEFT, Vector2i.UP],
+		[Vector2i.DOWN, Vector2i.LEFT], [Vector2i.RIGHT, Vector2i.LEFT], [Vector2i.RIGHT, Vector2i.ZERO],
+	], "each piece opens only toward the pieces before and after it")

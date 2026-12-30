@@ -3,7 +3,12 @@ extends ColorRect
 
 ## Reusable authored visual for both the snake head and pooled body segments.
 
+## The board's color, so neighboring runs of the body read as separate.
+const EDGE_COLOR := Color(0.12549, 0.12549, 0.12549, 1)
+const EDGE_WIDTH := 2.0
+
 var alive_color := Color.WHITE
+var _links: Array[Vector2i] = []
 
 func configure(segment_size: int, segment_color: Color) -> void:
 	set_alive_color(segment_color)
@@ -12,6 +17,29 @@ func configure(segment_size: int, segment_color: Color) -> void:
 func set_alive_color(segment_color: Color) -> void:
 	alive_color = segment_color
 	color = alive_color
+
+## Leaves the sides toward the next cells of the body open and edges the others.
+## The head never calls this, so it stays slightly wider than the body.
+func set_links(toward_head: Vector2i, toward_tail: Vector2i) -> void:
+	var links: Array[Vector2i] = [toward_head, toward_tail]
+	if links != _links:
+		_links = links
+		queue_redraw()
+
+func _draw() -> void:
+	if _links.is_empty():
+		return
+	for side in SnakeState.CARDINAL_DIRECTIONS:
+		if side in _links:
+			continue
+		var edge := Rect2(Vector2.ZERO, size)
+		if side.x != 0:
+			edge.size.x = minf(EDGE_WIDTH, size.x)
+			edge.position.x = size.x - edge.size.x if side.x > 0 else 0.0
+		else:
+			edge.size.y = minf(EDGE_WIDTH, size.y)
+			edge.position.y = size.y - edge.size.y if side.y > 0 else 0.0
+		draw_rect(edge, EDGE_COLOR)
 
 func show_full_size(segment_size: int) -> void:
 	size = Vector2.ONE * segment_size

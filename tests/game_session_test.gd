@@ -120,6 +120,7 @@ func _initialize() -> void:
 	check.expect_equal(game_session.state, GameSession.State.MAIN_MENU, "a listener's menu transition is not overwritten")
 
 	_expect_early_exit_keeps_the_score(game_session, gameplay, high_score_store)
+	_expect_unfinished_rounds_keep_the_score(game_session, gameplay, high_score_store)
 
 	var replacement := FakeGameplay.new()
 	game_session.configure(replacement, high_score_store)
@@ -136,7 +137,6 @@ func _expect_early_exit_keeps_the_score(
 	game_session: GameSession, gameplay: FakeGameplay, high_score_store: FakeHighScoreStore
 ) -> void:
 	game_session.clear_high_scores()
-	var saves := high_score_store.save_count
 	var updates: Array[Array] = []
 	var on_update := func(mode: GameMode.Value, scores: Array[int]) -> void: updates.append([mode, scores])
 	game_session.high_scores_updated.connect(on_update)
@@ -148,11 +148,42 @@ func _expect_early_exit_keeps_the_score(
 	check.expect_equal(updates, [[GameMode.Value.PITFALL, [40]]], "the menu hears about the new score")
 	check.expect_equal(game_session.current_score, 0, "the menu starts from a clean score")
 
+	var saves := high_score_store.save_count
 	game_session.start_new_round(GameMode.Value.PITFALL)
 	game_session.return_to_menu()
-	check.expect_equal(high_score_store.save_count, saves + 1, "leaving before the first meal records nothing")
+	check.expect_equal(high_score_store.save_count, saves, "leaving before the first meal records nothing")
 	game_session.start_new_round(GameMode.Value.PITFALL)
 	gameplay.game_over.emit(50)
 	game_session.return_to_menu()
 	check.expect_equal(high_score_store.stored_tables.pitfall, [50, 40], "leaving the results does not record the round again")
 	game_session.high_scores_updated.disconnect(on_update)
+
+func _expect_unfinished_rounds_keep_the_score(
+	game_session: GameSession, gameplay: FakeGameplay, high_score_store: FakeHighScoreStore
+) -> void:
+	game_session.clear_high_scores()
+	game_session.start_new_round()
+	var saves := high_score_store.save_count
+	game_session.pause_round()
+	check.expect_equal(high_score_store.save_count, saves, "pausing without a score saves nothing")
+	game_session.resume_round()
+	gameplay.score_updated.emit(20)
+	check.expect_equal(high_score_store.save_count, saves, "desktop rounds do not save every meal")
+	game_session.pause_round()
+	check.expect_equal(high_score_store.stored_tables.classic, [20], "a paused round is on disk in case it never resumes")
+	check.expect_equal(game_session.get_high_scores(), [], "an unfinished round is not ranked yet")
+	game_session.resume_round()
+	gameplay.score_updated.emit(30)
+	gameplay.game_over.emit(30)
+	check.expect_equal(high_score_store.stored_tables.classic, [30], "the final score replaces the paused one")
+	check.expect_true(game_session.new_personal_best, "a paused round can still set a record")
+
+	game_session.saves_every_meal = true
+	game_session.start_new_round()
+	gameplay.score_updated.emit(10)
+	gameplay.score_updated.emit(20)
+	check.expect_equal(high_score_store.stored_tables.classic, [30, 20], "browser rounds save each meal as one score")
+	game_session.pause_round()
+	game_session.return_to_menu()
+	check.expect_equal(high_score_store.stored_tables.classic, [30, 20], "ending the run does not count it twice")
+	game_session.saves_every_meal = false

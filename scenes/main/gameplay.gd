@@ -275,8 +275,13 @@ func _sync_tail_presentation(previous_tail: Vector2i, grew: bool) -> void:
 		tail_segment_pool.append(segment)
 
 	_clear_tail_retraction()
+	var cells: Array[Vector2i] = model.snake.body.duplicate()
+	if retracts_tail:
+		cells.append(previous_tail)
 	for i in required_segments:
 		tail_segments[i].set_alive_color(_segment_color_for_index(i, required_segments))
+		var toward_tail := cells[i + 2] - cells[i + 1] if i + 2 < cells.size() else Vector2i.ZERO
+		tail_segments[i].set_links(cells[i] - cells[i + 1], toward_tail)
 	for i in logical_tail_segments:
 		tail_segments[i].position = _cell_to_pixel(model.snake.body[i + 1])
 		tail_segments[i].show_full_size(_rules.cell_size)

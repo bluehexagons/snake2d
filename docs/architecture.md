@@ -109,6 +109,11 @@ frame pacing unless the native 30 FPS limit is enabled.
 
 Returning to the menu from an active round records its score first, and closing
 the window does the same. A round that ends normally was already recorded.
+Pausing also writes the score so far, in case the game never comes back. On Web
+that write happens after every meal instead of only at a pause, because a hidden
+page stops before Godot copies the file to IndexedDB. The unfinished score goes
+only to the file. The tables in memory gain one entry per round, so the final
+score replaces it.
 
 High Scores reads a snapshot from `GameSession` each time it opens.
 
@@ -143,7 +148,11 @@ Each stick axis submits one direction per deflection. It must pass a lower
 release threshold before the same direction can be submitted again.
 
 At each movement tick, the body settles into its occupied grid cells. Only
-the head and the old tail cell animate between ticks.
+the head and the old tail cell animate between ticks. Each `SnakeSegment` has a
+thin edge on every side that does not lead to the next piece of the body, so
+runs that touch still show which way the snake goes. Food is a round berry with
+a bright spot. Its shape matters because red food and a green snake look almost
+the same to players with the common forms of color blindness.
 
 Gameplay settles the snake into its final cells before the session pauses the
 world. A collision marks the impact cell and the results panel names the cause.

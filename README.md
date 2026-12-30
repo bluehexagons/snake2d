@@ -16,7 +16,7 @@ through the previews, or type a seed from a friend to get the same layout. The
 pause and results screens show the seed of the layout you’re playing.
 
 The game saves your top 100 scores for each mode, including rounds you end early
-from the pause menu. The main menu shows the best one, and **High Scores** lists them all. With a keyboard or controller, focus the list and press Up or Down to scroll.
+or leave by closing the game. The main menu shows the best one, and **High Scores** lists them all. With a keyboard or controller, focus the list and press Up or Down to scroll.
 
 ## Controls
 

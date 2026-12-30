@@ -21,6 +21,9 @@ var new_personal_best := false
 var high_scores_by_mode: Dictionary = {}
 var current_mode: GameMode.Value = GameMode.Value.CLASSIC
 var current_world_seed := 0
+## Browsers stop a hidden page before a save made at that moment reaches storage,
+## and can then close it. Saving after each meal keeps the score either way.
+var saves_every_meal := OS.has_feature("web") and OS.is_userfs_persistent()
 
 var _gameplay: Gameplay
 var _high_score_store: HighScoreStore
@@ -65,6 +68,7 @@ func start_new_round(
 func pause_round() -> void:
 	if state != State.PLAYING:
 		return
+	_save_score_so_far()
 	_transition_to(State.PAUSED)
 
 func resume_round() -> void:
@@ -147,19 +151,33 @@ func _on_gameplay_score_updated(new_score: int) -> void:
 	if not is_round_active():
 		return
 	current_score = new_score
+	if saves_every_meal:
+		_save_score_so_far()
 	score_updated.emit(current_score)
 
 func _record_score() -> void:
 	if current_score <= 0:
 		return
-	var previous_scores := get_high_scores(current_mode)
-	new_personal_best = previous_scores.is_empty() or current_score > previous_scores[0]
-	var high_scores := previous_scores.duplicate()
-	high_scores.append(current_score)
-	high_scores = _high_score_store.sanitize_high_scores(high_scores)
-	if high_scores != previous_scores:
+	new_personal_best = current_score > get_best_score()
+	var high_scores := _high_scores_with_current()
+	if high_scores != get_high_scores():
 		high_scores_by_mode[GameMode.key(current_mode)] = high_scores
 		_high_score_store.save_high_scores_by_mode(high_scores_by_mode)
+
+## Keeps the score if the game never gets to end the round, such as when a phone
+## closes its browser tab. Only the file counts it, not the tables in memory. The
+## final score is at least as high, so recording that replaces this one.
+func _save_score_so_far() -> void:
+	var high_scores := _high_scores_with_current()
+	if high_scores != get_high_scores():
+		var tables := high_scores_by_mode.duplicate()
+		tables[GameMode.key(current_mode)] = high_scores
+		_high_score_store.save_high_scores_by_mode(tables)
+
+func _high_scores_with_current() -> Array[int]:
+	var high_scores := get_high_scores()
+	high_scores.append(current_score)
+	return _high_score_store.sanitize_high_scores(high_scores)
 
 func _transition_to(new_state: State) -> void:
 	if new_state == state:

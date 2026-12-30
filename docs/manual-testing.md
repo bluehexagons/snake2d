@@ -15,6 +15,8 @@ Headless tests verify rules and scene behavior, but cannot establish real-device
 | Crash and results | Crash while still pressing keys, tapping or holding a direction | The crash stays in view for half a second, then the results open with the replay button selected |
 | Pause and resume | Pause a fast round, change a setting in Options, go back and resume. Resume again by steering | The snake waits about half a second, or moves as soon as you steer |
 | Leaving early | Score, then choose End Run. Score again and close the window mid-round | Both scores appear in High Scores |
+| Closed browser tab | Score in the Web build, switch to another tab, close the game's tab and open it again. Repeat on a phone by leaving the browser | The unfinished round's score is in High Scores |
+| Color vision | View a long snake beside food with a color-blindness filter | Food stands out by shape and highlight, and touching body runs stay separate |
 | Controller disconnect | Turn off the controller during a round played with it | The round pauses |
 | High Scores | Open a long score table, focus the list, scroll with keyboard or controller, and switch modes | Focus is visible on the list. Up and Down scroll it, Left and Right return to the mode selector or Back, and the mode picker leaves the list alone. Each table opens at rank one. |
 | Native touch | Tap, swipe, cancel a touch, add a second finger, pause/resume mid-gesture | One direction per gesture; no duplicate emulated mouse turn; old gestures are cleared |
@@ -424,3 +426,22 @@ Godot 4.8 stable on Debian 13, with the changes accompanying this record:
   at four window sizes, and the main menu with and without Quit at three.
 - Still unverified: a physical controller disconnecting, real phones, and how
   the pause after resuming feels at top speed to different players.
+
+## Late game, color vision and closed tabs — 2026-12-30
+
+Godot 4.8 stable on Debian 13, with the changes accompanying this record:
+
+- All source suites, the composed-scene smoke, the Bash tooling tests and the
+  packaged Web check passed.
+- A scripted player reached 157 meals in Classic, 180 in Pitfall and 130 in
+  Obstacles in the composed scene without an engine error. That run predates the
+  new food and body art. Shorter runs of 50 to 100 meals repeated it afterward.
+- Captures at 50 and 100 meals were compared through a simulation of full
+  deuteranopia. The old square food nearly matched the snake (contrast 1.06 to
+  1.44). The new shape and highlight stay visible, and touching body runs stay
+  separate, also at phone size.
+- In desktop Chrome with a slowed copy of the game, switching tabs after one meal
+  paused the round. A score saved only at that pause never reached IndexedDB. A
+  score saved after the meal was already there.
+- Still unverified: a real phone closing the tab, and feedback from players with
+  color blindness.
