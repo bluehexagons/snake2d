@@ -135,12 +135,20 @@ func _only_expert_builds_rooms() -> void:
 			check.expect_equal(closed_in, 0, "%s builds no rooms" % _name(difficulty))
 
 func _small_boards_stay_playable() -> void:
-	for size: Vector2i in [Vector2i(4, 4), Vector2i(5, 9), Vector2i(8, 8), Vector2i(12, 10)]:
+	for size: Vector2i in [
+		Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 9), Vector2i(10, 2),
+		Vector2i(4, 4), Vector2i(5, 9), Vector2i(8, 8), Vector2i(12, 10),
+	]:
 		for difficulty in ObstacleDifficulty.ALL:
-			for world_seed in 5:
+			# Enough seeds to try every arrangement.
+			for world_seed in 20:
 				var layout := ObstaclePatternGenerator.generate(size, size / 2, world_seed, difficulty)
 				var walls := _as_set(layout.cells)
 				check.expect_false(walls.has(size / 2), "the start stays free on a %s board" % size)
+				check.expect_true(
+					layout.cells.all(Rect2i(Vector2i.ZERO, size).has_point),
+					"walls stay on a %s board" % size
+				)
 				check.expect_true(walls.size() * 3 < size.x * size.y, "a %s board keeps room to play" % size)
 
 func _walls(world_seed: int, difficulty: ObstacleDifficulty.Value) -> Array[Vector2i]:

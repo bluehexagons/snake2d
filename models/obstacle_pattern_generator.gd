@@ -430,6 +430,9 @@ func _find_open_area() -> Dictionary[Vector2i, bool]:
 	for x in range(_gap, _size.x - _gap):
 		for y in range(_gap, _size.y - _gap):
 			distances[Vector2i(x, y)] = _distance_from_arrangement(Vector2i(x, y))
+	# A tiny board can be all edge, with nowhere to put a wall.
+	if distances.is_empty():
+		return open
 	var sorted := distances.values()
 	sorted.sort()
 	var reach: int = sorted[(sorted.size() - 1) * _level.area_percent / 100]
@@ -524,7 +527,7 @@ func _is_near_spawn(cell: Vector2i) -> bool:
 	return absi(cell.x - _spawn.x) + absi(cell.y - _spawn.y) <= SPAWN_CLEARANCE
 
 func _add(cell: Vector2i) -> void:
-	if not _is_near_spawn(cell):
+	if Rect2i(Vector2i.ZERO, _size).has_point(cell) and not _is_near_spawn(cell):
 		_walls[cell] = true
 		_reserve_around(cell, _reserved)
 
