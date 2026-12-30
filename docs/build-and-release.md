@@ -14,7 +14,7 @@ from Linux still needs native Windows runtime testing.
 
 ### Requirements
 
-- Godot Engine (version 4.7.2) and matching export templates installed
+- Godot Engine (version 4.8) and matching export templates installed
 - The Godot executable available in your PATH
 - Bash and GNU coreutils (`timeout`) for the Bash scripts
 - The build script auto-detects `godot`, `godot4`, and the `GODOT`/`GODOT4` paths exported by `setup-godot`
@@ -59,7 +59,7 @@ game, font, and Godot licenses at its root. Use the exports from the current
 build. CI and the release workflow run the same packager, then start the
 Windows archive on a separate Windows runner. Update the two upstream files in
 `licenses/` when changing the Godot version pin. They currently match the
-[Godot 4.7.2 source used for the export templates](https://github.com/godotengine/godot/tree/ed1daf0bf).
+[Godot 4.8 source used for the export templates](https://github.com/godotengine/godot/tree/6b1d9928d).
 
 ### Serving the Web build
 
@@ -68,7 +68,7 @@ For the managed development snapshot, follow the
 
 Serve the Web export files together over HTTPS, or use localhost for testing.
 Set the WASM response type to `application/wasm` and enable HTTP
-compression for it. The engine file measured 39.5 MB uncompressed and 10.1 MB
+compression for it. The engine file measured 32.0 MB uncompressed and 9.6 MB
 with gzip. A compressed release ZIP only reduces the download of the archive.
 
 For example, NGINX can serve a precompressed companion generated with
@@ -109,7 +109,7 @@ For an extracted Windows ZIP, pass its executable explicitly:
 `test.ps1 windows-export -WindowsExportPath 'C:\release candidate\snake.exe'`.
 CI tests the Linux-built archive on Windows as well as building natively.
 
-Set `$env:GODOT_BIN = 'C:\path to Godot\Godot_v4.7.2-stable_win64_console.exe'`
+Set `$env:GODOT_BIN = 'C:\path to Godot\Godot_v4.8-stable_win64_console.exe'`
 to choose a specific engine. Resolution honors that explicit selection first,
 then `GODOT`, `GODOT4`, Basaltwater's `BASALTWATER_GODOT_EXE`, and commands on
 PATH. A missing explicit `GODOT_BIN` fails instead of using another version.

@@ -6,7 +6,7 @@ to follow a round from scene composition through the grid rules.
 
 ## Requirements
 
-- Godot 4.7.2 available as `godot`, `godot4`, `GODOT`, or `GODOT4`
+- Godot 4.8 available as `godot`, `godot4`, `GODOT`, or `GODOT4`
 - Bash and GNU coreutils (`timeout`) for POSIX scripts, or Windows PowerShell 5.1+ for native Windows scripts
 - Export templates when building release artifacts
 
@@ -21,6 +21,11 @@ Run the complete source suite before submitting a change:
 The command imports the project, rejects parse and compile errors, and runs
 model, service, input, menu, window lifecycle and scripted Classic playtest
 checks. It finishes with the composed-scene smoke test.
+
+Godot 4.8 can crash on the first `--import` after you switch between two builds
+of it, such as a distribution package and the official download. The log shows
+`Parameter "singleton" is null` from `is_cmdline_mode`. Both builds share one
+editor documentation cache, and that run rebuilds it. Run the command again.
 
 After Bash tooling changes, run `python3 tests/script_runner_test.py` (Python 3,
 standard library only). It checks missing engines, failure exit codes, stderr

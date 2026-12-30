@@ -3,7 +3,7 @@
 [Basaltwater](https://github.com/bluehexagons/basaltwater) is the open-source
 tooling used for AI-assisted development and playtesting on this project.
 Basaltwater supplies optional environment tooling. The project owns its Godot
-4.7.2 pin, export presets and native checks. Debian is the reference build
+4.8 pin, export presets and native checks. Debian is the reference build
 profile; CachyOS KDE supports native development/testing and Windows has native
 PowerShell entry points. Windows CI copies setup-godot's extensionless engine
 hard link to a temporary `.exe` and sets `GODOT_BIN`, so the native runner can
@@ -16,7 +16,7 @@ setup without Basaltwater. No service, portal or account setup is required by
 `basaltwater.json` declares a `godot-web` deployment component that runs
 `./build.sh web` and serves `out/html` at the configured domain. The manifest's
 CI commands build all three exports, run the source suite, and start the Linux
-export headlessly. The builder account needs Godot 4.7.2 on its `PATH`, matching
+export headlessly. The builder account needs Godot 4.8 on its `PATH`, matching
 templates for the requested targets, Bash, and GNU `timeout`. Provision those
 tools for the build account before using the manifest.
 
@@ -72,7 +72,7 @@ basaltwater-web site url snake2d-playtest
 
 The development doctor reports templates for the managed engine. When that
 version differs from the project pin, check the matching Web templates for
-Godot 4.7.2 separately and prepend the pinned executable's directory to `PATH`
+Godot 4.8 separately and prepend the pinned executable's directory to `PATH`
 before publishing. The gateway resolves `godot` on `PATH` and verifies the new
 export over HTTPS. Open the exact URL returned by the gateway for interaction
 checks. GitHub Pages uses the tagged release archives. See the [release workflow](build-and-release.md#releasing).
