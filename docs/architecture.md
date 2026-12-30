@@ -262,6 +262,9 @@ Options label and persistence synchronized with browser Escape or compositor
 changes. Web startup adopts the actual mode instead of restoring fullscreen
 without the fresh input gesture browsers require; native startup still applies
 the saved display preference.
+Godot's built-in Alt+Enter shortcut toggles from the mode its `Window` last saw.
+The service reads and sets the mode through that `Window`, not `DisplayServer`,
+so Options and the shortcut always start from the same state.
 Minimization preserves the last visible fullscreen preference: it is a temporary
 window state, not an exit from fullscreen. Observing a real windowed/fullscreen
 mode after restoration still synchronizes and saves normally.

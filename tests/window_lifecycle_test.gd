@@ -11,8 +11,10 @@ func _run() -> void:
 	var main := _create_main()
 	main.ui_state_manager.set_reduced_motion(true)
 	await process_frame
-	if OS.has_feature("windows") and DisplayServer.get_name() != "headless":
-		await _expect_minimized_fullscreen(main.settings_service)
+	if DisplayServer.get_name() != "headless":
+		await _expect_fullscreen_shortcut(main)
+		if OS.has_feature("windows"):
+			await _expect_minimized_fullscreen(main.settings_service)
 	root.focus_exited.emit()
 	check.expect_equal(main.game_session.state, GameSession.State.MAIN_MENU, "unfocused menus remain menus")
 	await _expect_pointer_gameplay_input(main)
@@ -470,6 +472,35 @@ func _expect_reduced_motion_camera(main: Main) -> void:
 	check.expect_equal(main.camera_node.position, center, "reduced motion centers the camera immediately")
 	main.camera_node._physics_process(1.0 / 60.0)
 	check.expect_equal(main.camera_node.target, center, "reduced motion keeps the camera centered during play")
+
+func _expect_fullscreen_shortcut(main: Main) -> void:
+	# The engine toggles from the mode its Window last saw, so Options and the
+	# shortcut must agree about it whichever one changed the mode.
+	var settings := main.settings_service
+	settings.toggle_fullscreen()
+	await create_timer(0.25).timeout
+	await _press_fullscreen_shortcut()
+	check.expect_equal(root.mode, Window.MODE_WINDOWED, "one Alt+Enter leaves fullscreen entered from Options")
+	check.expect_false(settings.is_fullscreen, "leaving fullscreen by shortcut updates the setting")
+	await _press_fullscreen_shortcut()
+	check.expect_equal(root.mode, Window.MODE_FULLSCREEN, "Alt+Enter enters fullscreen")
+	check.expect_true(settings.is_fullscreen, "entering fullscreen by shortcut updates the setting")
+	check.expect_equal(main.game_session.state, GameSession.State.MAIN_MENU, "Alt+Enter does not press the focused Play button")
+	settings.toggle_fullscreen()
+	await create_timer(0.25).timeout
+	check.expect_equal(root.mode, Window.MODE_WINDOWED, "Options leaves fullscreen entered by shortcut")
+
+func _press_fullscreen_shortcut() -> void:
+	var event := InputEventKey.new()
+	event.device = InputEvent.DEVICE_ID_KEYBOARD
+	event.keycode = KEY_ENTER
+	event.physical_keycode = KEY_ENTER
+	event.alt_pressed = true
+	for pressed in [true, false]:
+		event.pressed = pressed
+		Input.parse_input_event(event.duplicate())
+	Input.flush_buffered_events()
+	await create_timer(0.25).timeout
 
 func _expect_minimized_fullscreen(settings: SettingsService) -> void:
 	settings.toggle_fullscreen()

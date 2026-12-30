@@ -43,22 +43,24 @@ func configure(
 	load_settings()
 	# Browsers require a fresh input gesture to enter fullscreen after a reload.
 	if OS.has_feature("web"):
-		_sync_window_mode(DisplayServer.window_get_mode())
+		_sync_window_mode(get_window().mode)
 	else:
 		_apply_window_mode()
 	_apply_settings()
 	set_process(DisplayServer.get_name() != "headless")
 
 func _process(_delta: float) -> void:
-	# Escape/browser chrome and the compositor can change mode outside our UI.
-	_sync_window_mode(DisplayServer.window_get_mode())
+	# Escape/browser chrome, the compositor and the engine's fullscreen shortcut
+	# can change mode outside our UI. Reading it here also refreshes the state
+	# that shortcut toggles from.
+	_sync_window_mode(get_window().mode)
 
-func _sync_window_mode(mode: DisplayServer.WindowMode) -> void:
+func _sync_window_mode(mode: Window.Mode) -> void:
 	# Minimized is a temporary state shared by fullscreen and windowed windows.
 	# Keep the last visible mode until restoration reveals the real preference.
-	if mode == DisplayServer.WINDOW_MODE_MINIMIZED:
+	if mode == Window.MODE_MINIMIZED:
 		return
-	var actual := mode in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+	var actual := mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
 	if actual == is_fullscreen:
 		return
 	is_fullscreen = actual
@@ -182,12 +184,8 @@ func _apply_settings() -> void:
 		_gameplay_grid.set_grid_enabled(grid_enabled)
 
 func _apply_window_mode() -> void:
-	if DisplayServer.get_name() != "headless":
-		DisplayServer.window_set_mode(
-			DisplayServer.WINDOW_MODE_FULLSCREEN
-			if is_fullscreen
-			else DisplayServer.WINDOW_MODE_WINDOWED
-		)
+	if DisplayServer.get_name() != "headless" and is_inside_tree():
+		get_window().mode = Window.MODE_FULLSCREEN if is_fullscreen else Window.MODE_WINDOWED
 
 func _load_legacy_settings() -> bool:
 	var file := FileAccess.open(legacy_settings_path, FileAccess.READ)
