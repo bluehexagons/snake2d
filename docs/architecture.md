@@ -173,18 +173,25 @@ game viewport units. The HUD mode label wraps beside the score. The font uses
 distance-field rendering to stay crisp when canvas and viewport scales differ.
 
 Each `ModeButton` on the main menu starts its mode with one press and shows
-that mode's best score. `Main` rolls a new seed when the player picks Obstacles
+that mode's best score. For Obstacles that is the best at the saved difficulty.
+`Main` rolls a new seed when the player picks Obstacles
 and returns focus to the last mode played.
 
-`LayoutMenu` is the only screen that edits a seed. It builds its preview with
+`LayoutMenu` is the only screen that edits a seed or the Obstacles difficulty. It
+builds its preview with
 `ObstaclePatternGenerator`, the same call `SnakeGame` makes, so the preview
-always matches the round. `WorldSeed` owns the seed rules. New seeds have five
+always matches the round. The menu reports a new difficulty and `Main` saves it
+through `SettingsService`. A round keeps the difficulty it started with, so Retry
+and New Layout use that one. `WorldSeed` owns the seed rules. New seeds have five
 digits so players can share them. Typed and pasted text keeps its first nine
-digits before integer conversion, so longer seeds from earlier versions still
-work and oversized input cannot overflow. Clearing the field keeps the previous
-seed. A controller changes one digit at a time. The Web preset enables Godot's
-virtual keyboard support, and the field requests a numeric keypad. The seed
-stays out of the HUD and appears on the pause and results screens.
+digits before integer conversion, so oversized input cannot overflow. Clearing
+the field keeps the previous seed. A controller changes one digit at a time. The Web preset enables Godot's
+virtual keyboard support, and the field requests a numeric keypad. The HUD shows
+the difficulty. The seed appears only on the pause and results screens.
+
+The difficulty and High Scores pickers open when the button is released. In a
+short window the list covers its own button, and opening on the press would let
+the same click choose an item.
 
 Each menu is a `ScrollContainer` with a centering `Content` child and its authored
 panel. Short windows scroll vertically and follow keyboard/controller focus;
@@ -215,7 +222,29 @@ is open.
 
 `GameRules` is an Inspector-editable `Resource` assigned to `Main`. Board dimensions, score values, tick timing, and camera tuning can be changed without editing scripts.
 
-`SnakeGame` receives a `RandomNumberGenerator`. Normal play randomizes it; tests supply a seed. Tail colors are a deterministic presentation gradient and do not consume model randomness. Obstacle mode also sends the selected world seed through `ObstaclePatternGenerator`; that independent generator chooses and parameterizes a Gates, Islands, or Ribbons layout, so the same world seed always produces the same walls regardless of food placement.
+`SnakeGame` receives a `RandomNumberGenerator`. Normal play randomizes it; tests supply a seed. Tail colors are a deterministic presentation gradient and do not consume model randomness. Obstacle mode also sends the selected difficulty and world seed through `ObstaclePatternGenerator`. That generator has its own random numbers, so the same pair always produces the same walls regardless of food placement.
+
+`ObstaclePatternGenerator.LEVELS` describes each difficulty: how much of the
+board becomes wall, how many clear cells separate two walls, how long walls are,
+and which shapes and arrangements may appear.
+
+| Difficulty | Clear cells between walls | Shapes | Arrangements |
+| --- | --- | --- | --- |
+| Easy | 3 | Straight walls | Scatter, Rows |
+| Normal | 2 | Adds elbows | Adds Gates |
+| Hard | 2 | Adds tees, steps and cups | Scatter, Rows, Gates |
+| Expert | 1 | Elbows, tees, steps and cups around the rooms | Rooms, Halls |
+
+Every arrangement aims for its level's amount of wall, which keeps two layouts of
+one difficulty comparable. The generator rejects a layout when closing any single
+free cell would cut off part of the board, so there are always two ways out.
+Tests pin the walls of a few seeds because players share them. A change to the
+generator that fails those tests changes shared layouts and belongs in the
+release notes.
+
+`ScoreTable` names the score lists: one per mode, and one per difficulty in
+Obstacles. The Normal list keeps the `obstacles` key that earlier versions wrote,
+so their scores stay visible. Those versions ignore the added keys.
 
 Pitfall mode adds a blocked cell at the cadence shown on its menu button. It
 builds the safety radius once by expanding Manhattan-distance rings from the

@@ -11,12 +11,20 @@ The snake waits for your first direction before it moves.
 - **Pitfall** adds a pit every third meal when there’s room.
 - **Obstacles** builds a new wall layout each time. After a round you can retry the same layout or try a new one.
 
-To pick the walls yourself, open **Choose a layout** under Obstacles. **Shuffle**
-through the previews, or type a seed from a friend to get the same layout. The
-pause and results screens show the seed of the layout you’re playing.
+Open **Difficulty and layout** under Obstacles to change the walls. The game
+remembers the difficulty you pick:
 
-The game saves your top 100 scores for each mode, including rounds you end early
-or leave by closing the game. The main menu shows the best one, and **High Scores** lists them all. With a keyboard or controller, focus the list and press Up or Down to scroll.
+- **Easy** has a few short, straight walls with plenty of space between them.
+- **Normal** adds more walls, some corners, and long walls with gaps to pass through.
+- **Hard** adds bigger shapes, such as steps and pockets, placed closer together.
+- **Expert** builds rooms and halls joined by doorways.
+
+**Shuffle** through the previews, or type a seed from a friend. You get the same
+layout when both the difficulty and the seed match. The pause and results screens
+show both.
+
+The game saves your top 100 scores for each mode and each Obstacles difficulty,
+including rounds you end early or leave by closing the game. The main menu shows the best one, and **High Scores** lists them all. With a keyboard or controller, focus the list and press Up or Down to scroll.
 
 ## Controls
 

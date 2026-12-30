@@ -25,6 +25,7 @@ var game_over := false
 var tick_count := 0
 var mode: GameMode.Value
 var world_seed: int
+var difficulty: ObstacleDifficulty.Value
 var obstacle_cells: Array[Vector2i] = []
 var obstacle_pattern_name := ""
 var foods_eaten := 0
@@ -36,12 +37,14 @@ func _init(
 	game_rules: GameRules,
 	random: RandomNumberGenerator,
 	game_mode: GameMode.Value = GameMode.Value.CLASSIC,
-	selected_world_seed: int = 0
+	selected_world_seed: int = 0,
+	selected_difficulty := ObstacleDifficulty.DEFAULT
 ) -> void:
 	rules = game_rules
 	_random = random
 	mode = game_mode
 	world_seed = selected_world_seed
+	difficulty = selected_difficulty
 	board = GridBoard.new(rules.board_size_cells())
 
 func reset() -> void:
@@ -54,7 +57,7 @@ func reset() -> void:
 	obstacle_cells.clear()
 	obstacle_pattern_name = ""
 	if mode == GameMode.Value.OBSTACLES:
-		var pattern := ObstaclePatternGenerator.generate(board.size, snake.body[0], world_seed)
+		var pattern := ObstaclePatternGenerator.generate(board.size, snake.body[0], world_seed, difficulty)
 		obstacle_pattern_name = pattern.name
 		obstacle_cells.assign(pattern.cells)
 	food_cell = _choose_food_cell()

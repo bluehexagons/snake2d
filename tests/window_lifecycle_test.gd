@@ -147,12 +147,12 @@ func _expect_pitfall_hud_and_results() -> void:
 func _expect_obstacle_replay() -> void:
 	var main := _create_main()
 	var results := main.game_over_panel
-	main.game_session.start_new_round(GameMode.Value.OBSTACLES, 424242)
+	main.game_session.start_new_round(GameMode.Value.OBSTACLES, 424242, ObstacleDifficulty.Value.HARD)
 	var walls := main.gameplay.model.obstacle_cells.duplicate()
 	main.game_session.end_round(0)
 	await _wait_for_results()
 	check.expect_false(main.gameplay_hud.visible, "the results replace the gameplay HUD")
-	check.expect_true(results.round_details_label.text.contains("424242"), "results identify the layout behind Retry")
+	check.expect_equal(results.round_details_label.text, "Obstacles, Hard, seed 424242", "results identify the layout behind Retry")
 	check.expect_equal(results.restart_button.text, "Retry Layout", "the seeded replay action names what it keeps")
 	check.expect_equal(root.gui_get_focus_owner(), results.restart_button, "retry receives focus on the results screen")
 	results.restart_button.pressed.emit()
@@ -163,7 +163,8 @@ func _expect_obstacle_replay() -> void:
 	var new_seed := main.game_session.current_world_seed
 	check.expect_true(new_seed != 424242, "New Layout starts a different world seed")
 	check.expect_equal(main.game_session.current_mode, GameMode.Value.OBSTACLES, "New Layout stays in Obstacles mode")
-	check.expect_equal(main.mode_display_label.text, "Obstacles", "the HUD leaves the seed out")
+	check.expect_equal(main.game_session.current_difficulty, ObstacleDifficulty.Value.HARD, "New Layout keeps the difficulty just played")
+	check.expect_equal(main.mode_display_label.text, "Obstacles  •  Hard", "the HUD shows the difficulty and leaves the seed out")
 	main.game_session.pause_round()
 	check.expect_true(main.pause_menu.round_details_label.text.contains(str(new_seed)), "the pause menu shows the seed")
 	main.game_session.return_to_menu()
@@ -247,7 +248,7 @@ func _expect_submenu_focus() -> void:
 	main.main_menu.obstacles_button.pressed.emit()
 	main.game_session.return_to_menu()
 	main.main_menu.scores_button.pressed.emit()
-	check.expect_equal(main.high_scores_menu.mode_selector.get_selected_id(), GameMode.Value.OBSTACLES, "scores open to the mode just played")
+	check.expect_equal(main.high_scores_menu.mode_selector.text, "Obstacles, Normal", "scores open to the mode just played")
 	_push_key(KEY_ESCAPE)
 	check.expect_equal(root.gui_get_focus_owner(), main.main_menu.scores_button, "Escape returns focus to High Scores")
 	main.main_menu.options_button.pressed.emit()
@@ -268,6 +269,17 @@ func _expect_current_high_scores() -> void:
 	main.game_session.return_to_menu()
 	var best_label := main.main_menu.obstacles_button.get_node("%BestLabel") as Label
 	check.expect_equal(best_label.text, "Best 12345", "the menu shows the score to beat")
+	main.main_menu.layouts_button.pressed.emit()
+	var selector := main.layout_menu.difficulty_selector
+	var expert_item := selector.get_item_index(ObstacleDifficulty.Value.EXPERT)
+	selector.select(expert_item)
+	selector.item_selected.emit(expert_item)
+	_push_key(KEY_ESCAPE)
+	check.expect_false(best_label.visible, "the score to beat belongs to the chosen difficulty")
+	check.expect_true(main.main_menu.obstacles_button.description.contains("Expert"), "the menu names the chosen difficulty")
+	main.settings_service.set_obstacle_difficulty(ObstacleDifficulty.Value.NORMAL)
+	check.expect_equal(best_label.text, "Best 12345", "going back to a difficulty brings its score back")
+	check.expect_equal(main.layout_menu.difficulty, ObstacleDifficulty.Value.NORMAL, "the layout screen follows the setting")
 	main.main_menu.scores_button.pressed.emit()
 	var rows := main.high_scores_menu.scores_list
 	var first_score := rows.get_child(0).get_node_or_null("Score") as Label

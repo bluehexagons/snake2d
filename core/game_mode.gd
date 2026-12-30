@@ -29,10 +29,15 @@ static func display_name(mode: Value) -> String:
 		_:
 			return "Classic"
 
-## Names a round for the pause and results screens. Only Obstacles has a seed.
-static func round_label(mode: Value, world_seed: int) -> String:
+## Names a round for the pause and results screens. Only Obstacles has a
+## difficulty and a seed, and a friend needs both to build the same walls.
+static func round_label(
+	mode: Value, world_seed: int, difficulty := ObstacleDifficulty.DEFAULT
+) -> String:
 	if mode == Value.OBSTACLES:
-		return "%s, seed %d" % [display_name(mode), world_seed]
+		return "%s, %s, seed %d" % [
+			display_name(mode), ObstacleDifficulty.display_name(difficulty), world_seed
+		]
 	return display_name(mode)
 
 static func from_key(value: String) -> Value:

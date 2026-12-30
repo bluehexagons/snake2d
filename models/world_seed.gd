@@ -1,8 +1,8 @@
 class_name WorldSeed
 extends RefCounted
 
-## Seeds that name an Obstacles layout. New ones are short enough to read out or
-## remember. Longer seeds from earlier versions still build the same walls.
+## Seeds that name an Obstacles layout within a difficulty. New ones are short
+## enough to read out or remember. Typed seeds can be longer.
 
 const MIN_VALUE := 1
 const MAX_VALUE := 999_999_999

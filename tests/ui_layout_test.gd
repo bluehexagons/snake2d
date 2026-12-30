@@ -49,7 +49,7 @@ func _run() -> void:
 				main.ui_state_manager.change_state(state)
 				var menu := main.ui_state_manager.ui_elements[state] as ScrollContainer
 				if menu is GameOverPanel:
-					menu.show_result(20, SnakeGame.StepResult.FILLED_BOARD, GameMode.Value.OBSTACLES, true, 20, 999999999)
+					menu.show_result(20, SnakeGame.StepResult.FILLED_BOARD, GameMode.Value.OBSTACLES, true, 20, 999999999, ObstacleDifficulty.Value.EXPERT)
 				for frame in 5:
 					await process_frame
 				if menu is GameOverPanel and dimensions == Vector2i(1280, 720):
@@ -130,25 +130,31 @@ func _run() -> void:
 						for frame in 5:
 							await process_frame
 
-			main.ui_state_manager.change_state(UIStateManager.UIState.HIGH_SCORES)
-			for frame in 5:
-				await process_frame
-			var mode_selector := main.high_scores_menu.mode_selector
-			mode_selector.grab_focus()
-			for frame in 3:
-				await process_frame
-			_click(mode_selector)
-			for frame in 3:
-				await process_frame
-			var popup := mode_selector.get_popup()
-			check.expect_true(popup.visible, "mode selector opens its popup through pointer input")
-			check.expect_true(popup.get_theme_constant("v_separation") >= 24, "mode choices retain usable vertical spacing")
-			if not capture_dir.is_empty():
-				await _capture_ui(capture_dir.path_join("%dx%d-ModePopup-dpi%s.png" % [dimensions.x, dimensions.y, density]))
-			popup.hide()
-			main.ui_state_manager.change_state(UIStateManager.UIState.LAYOUTS)
-			for frame in 5:
-				await process_frame
+			# In short windows the choices cover their button, so the click that opens
+			# them must not also pick the one under the pointer.
+			for case in [
+				[UIStateManager.UIState.HIGH_SCORES, main.high_scores_menu.mode_selector, "ModePopup"],
+				[UIStateManager.UIState.LAYOUTS, main.layout_menu.difficulty_selector, "DifficultyPopup"],
+			]:
+				main.ui_state_manager.change_state(case[0])
+				for frame in 5:
+					await process_frame
+				var selector: OptionButton = case[1]
+				var selected := selector.selected
+				selector.grab_focus()
+				for frame in 3:
+					await process_frame
+				_click(selector)
+				for frame in 3:
+					await process_frame
+				var popup := selector.get_popup()
+				check.expect_true(popup.visible, "%s opens through pointer input at %s" % [case[2], dimensions])
+				check.expect_equal(selector.selected, selected, "opening %s picks nothing" % case[2])
+				check.expect_true(popup.get_theme_constant("v_separation") >= 24, "choices retain usable vertical spacing")
+				check.expect_true(popup.position.y >= 0 and popup.position.y + popup.size.y <= root.get_visible_rect().size.y, "%s fits the window at %s" % [case[2], dimensions])
+				if not capture_dir.is_empty():
+					await _capture_ui(capture_dir.path_join("%dx%d-%s-dpi%s.png" % [dimensions.x, dimensions.y, case[2], density]))
+				popup.hide()
 			main.layout_menu.show_seed(WorldSeed.MAX_VALUE)
 			check.expect_true(main.layout_menu.preview.size.y > 100.0, "the layout preview stays readable at %s" % dimensions)
 			main.ui_state_manager.change_state(UIStateManager.UIState.MAIN_MENU)

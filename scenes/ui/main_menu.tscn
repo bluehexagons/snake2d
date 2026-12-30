@@ -82,7 +82,7 @@ pit_cells = Array[Vector2i]([Vector2i(1, 4), Vector2i(5, 0), Vector2i(6, 4)])
 unique_name_in_owner = true
 layout_mode = 2
 mode = 2
-description = "A new wall layout each time."
+description = "Normal walls, new every time."
 
 [node name="Preview" parent="Content/PanelContainer/MarginContainer/MenuLayout/Primary/ObstaclesButton/Content" index="0"]
 snake_cells = Array[Vector2i]([Vector2i(4, 3), Vector2i(3, 3), Vector2i(2, 3), Vector2i(2, 2), Vector2i(2, 1)])
@@ -94,7 +94,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(200, 44)
 layout_mode = 2
 theme_type_variation = &"QuietButton"
-text = "Choose a layout"
+text = "Difficulty and layout"
 alignment = 0
 
 [node name="SecondaryActions" type="VBoxContainer" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions"]

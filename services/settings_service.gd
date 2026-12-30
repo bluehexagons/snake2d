@@ -25,6 +25,7 @@ var is_fullscreen := false
 var reduced_motion := false
 var grid_enabled := true
 var limit_gameplay_fps := false
+var obstacle_difficulty := ObstacleDifficulty.DEFAULT
 var tracked_save := TrackedSave.new()
 
 var _cue_volume_percent: Dictionary[AudioService.Cue, float] = {}
@@ -91,6 +92,9 @@ func _read_config(path: String) -> bool:
 	grid_enabled = _read_bool(config, "display", "grid_enabled", true)
 	limit_gameplay_fps = _read_bool(config, "display", "limit_gameplay_fps", false)
 	reduced_motion = _read_bool(config, "accessibility", "reduced_motion", false)
+	obstacle_difficulty = ObstacleDifficulty.from_key(
+		str(config.get_value("gameplay", "obstacle_difficulty", ""))
+	)
 	return true
 
 func save_settings() -> void:
@@ -104,6 +108,7 @@ func save_settings() -> void:
 	config.set_value("display", "grid_enabled", grid_enabled)
 	config.set_value("display", "limit_gameplay_fps", limit_gameplay_fps)
 	config.set_value("accessibility", "reduced_motion", reduced_motion)
+	config.set_value("gameplay", "obstacle_difficulty", ObstacleDifficulty.key(obstacle_difficulty))
 	tracked_save.write(settings_path, config.encode_to_text().to_utf8_buffer())
 
 func toggle_mute() -> bool:
@@ -155,6 +160,12 @@ func toggle_gameplay_fps_limit() -> void:
 	limit_gameplay_fps = not limit_gameplay_fps
 	_commit_change()
 
+func set_obstacle_difficulty(difficulty: ObstacleDifficulty.Value) -> void:
+	if difficulty == obstacle_difficulty:
+		return
+	obstacle_difficulty = difficulty
+	_commit_change()
+
 func reset_settings() -> void:
 	_reset_values()
 	_apply_window_mode()
@@ -168,6 +179,7 @@ func _reset_values() -> void:
 	reduced_motion = false
 	grid_enabled = true
 	limit_gameplay_fps = false
+	obstacle_difficulty = ObstacleDifficulty.DEFAULT
 
 func _commit_change() -> void:
 	_apply_settings()

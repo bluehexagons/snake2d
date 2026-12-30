@@ -41,6 +41,7 @@ var _model_random := RandomNumberGenerator.new()
 var _randomize_on_start := true
 var current_mode: GameMode.Value = GameMode.Value.CLASSIC
 var current_world_seed := 0
+var current_difficulty := ObstacleDifficulty.DEFAULT
 
 @onready var game_world: Node2D = get_parent()
 
@@ -56,7 +57,8 @@ func set_random_number_generator(random: RandomNumberGenerator) -> void:
 
 func start_game(
 	mode: GameMode.Value = GameMode.Value.CLASSIC,
-	world_seed: int = 0
+	world_seed: int = 0,
+	difficulty := ObstacleDifficulty.DEFAULT
 ) -> void:
 	assert(_rules != null, "Gameplay requires GameRules before starting.")
 	assert(_audio_service != null, "Gameplay requires AudioService before starting.")
@@ -71,7 +73,10 @@ func start_game(
 		_model_random.randomize()
 	current_mode = mode
 	current_world_seed = world_seed
-	model = SnakeGame.new(_rules, _model_random, current_mode, current_world_seed)
+	current_difficulty = difficulty
+	model = SnakeGame.new(
+		_rules, _model_random, current_mode, current_world_seed, current_difficulty
+	)
 	model.reset()
 	queue_redraw()
 	_render_all_obstacles()
@@ -254,6 +259,7 @@ func get_debug_snapshot() -> Dictionary:
 		"food": model.food_cell,
 		"mode": GameMode.key(model.mode),
 		"world_seed": model.world_seed,
+		"difficulty": ObstacleDifficulty.key(model.difficulty),
 		"obstacles": model.obstacle_cells.duplicate(),
 		"obstacle_pattern": model.obstacle_pattern_name,
 		"direction": model.snake.direction,

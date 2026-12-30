@@ -79,9 +79,7 @@ func _ready() -> void:
 	gameplay.first_direction_accepted.connect(_on_first_direction_accepted)
 	gameplay_grid.configure(game_rules)
 	main_menu.set_pitfall_cadence(game_rules.foods_per_pit)
-	for mode in GameMode.ALL:
-		main_menu.set_best_score(mode, game_session.get_high_scores(mode))
-	game_session.high_scores_updated.connect(main_menu.set_best_score)
+	game_session.high_scores_updated.connect(_on_high_scores_updated)
 	layout_menu.configure(game_rules)
 	snake_input_adapter.configure(gameplay)
 	snake_input_adapter.set_enabled(game_session.state == GameSession.State.PLAYING)
@@ -95,7 +93,9 @@ func _ready() -> void:
 	camera_node.set_top_inset(ui_layer.gameplay_top_inset())
 	settings_service.settings_changed.connect(_update_camera_motion)
 	settings_service.settings_changed.connect(_update_render_policy)
+	settings_service.settings_changed.connect(_update_difficulty)
 	_update_camera_motion()
+	_update_difficulty()
 
 	ui_state_manager.state_changed.connect(_on_ui_state_changed)
 
@@ -117,8 +117,9 @@ func _ready() -> void:
 
 	main_menu.start_requested.connect(_on_mode_chosen)
 	main_menu.layouts_requested.connect(_on_layouts_pressed)
-	layout_menu.play_requested.connect(_start_obstacles)
+	layout_menu.play_requested.connect(_on_layout_chosen)
 	layout_menu.layouts_closed.connect(_close_submenu)
+	layout_menu.difficulty_chosen.connect(settings_service.set_obstacle_difficulty)
 	main_menu.scores_requested.connect(_on_scores_pressed)
 	main_menu.options_requested.connect(_on_options_pressed)
 	main_menu.credits_requested.connect(_on_credits_pressed)
@@ -241,15 +242,18 @@ func _on_mode_chosen(mode: GameMode.Value) -> void:
 	# Return to this choice after the round, so one press plays it again.
 	ui_state_manager.register_focus_target(UIStateManager.UIState.MAIN_MENU, main_menu.get_mode_button(mode))
 	if mode == GameMode.Value.OBSTACLES:
-		_start_obstacles(WorldSeed.roll(game_session.current_world_seed))
+		_on_layout_chosen(WorldSeed.roll(game_session.current_world_seed))
 	else:
 		game_session.start_new_round(mode)
 
-func _start_obstacles(world_seed: int) -> void:
+func _on_layout_chosen(world_seed: int) -> void:
+	_start_obstacles(world_seed, settings_service.obstacle_difficulty)
+
+func _start_obstacles(world_seed: int, difficulty: ObstacleDifficulty.Value) -> void:
 	# The layout screen opens on the last layout played.
 	layout_menu.show_seed(world_seed)
 	ui_state_manager.register_focus_target(UIStateManager.UIState.MAIN_MENU, main_menu.obstacles_button)
-	game_session.start_new_round(GameMode.Value.OBSTACLES, world_seed)
+	game_session.start_new_round(GameMode.Value.OBSTACLES, world_seed, difficulty)
 
 func _on_first_direction_accepted() -> void:
 	controls_tutorial.hide()
@@ -291,7 +295,11 @@ func _on_session_state_changed(old_state: GameSession.State, new_state: GameSess
 				camera_node.reset_camera()
 			ui_state_manager.change_state(UIStateManager.UIState.GAMEPLAY)
 		GameSession.State.PAUSED:
-			pause_menu.show_round(game_session.current_mode, game_session.current_world_seed)
+			pause_menu.show_round(
+				game_session.current_mode,
+				game_session.current_world_seed,
+				game_session.current_difficulty
+			)
 			ui_state_manager.change_state(UIStateManager.UIState.PAUSED)
 		GameSession.State.GAME_OVER:
 			game_over_panel.show_result(
@@ -300,7 +308,8 @@ func _on_session_state_changed(old_state: GameSession.State, new_state: GameSess
 				game_session.current_mode,
 				game_session.new_personal_best,
 				game_session.get_best_score(),
-				game_session.current_world_seed
+				game_session.current_world_seed,
+				game_session.current_difficulty
 			)
 			if ui_state_manager.current_state == UIStateManager.UIState.GAMEPLAY:
 				_results_delay = create_tween()
@@ -354,7 +363,11 @@ func is_round_active() -> bool:
 	return game_session.is_round_active()
 
 func start_new_round() -> void:
-	game_session.start_new_round(game_session.current_mode, game_session.current_world_seed)
+	game_session.start_new_round(
+		game_session.current_mode,
+		game_session.current_world_seed,
+		game_session.current_difficulty
+	)
 
 func get_current_ui_state() -> UIStateManager.UIState:
 	return ui_state_manager.current_state
@@ -373,6 +386,22 @@ func _get_all_buttons() -> Array[Button]:
 
 func _update_camera_motion() -> void:
 	camera_node.set_reduced_motion(settings_service.reduced_motion)
+
+func _update_difficulty() -> void:
+	var difficulty := settings_service.obstacle_difficulty
+	main_menu.set_obstacle_difficulty(difficulty)
+	layout_menu.show_difficulty(difficulty)
+	_update_best_scores()
+
+func _on_high_scores_updated(_mode: GameMode.Value, _high_scores: Array[int]) -> void:
+	_update_best_scores()
+
+func _update_best_scores() -> void:
+	# The menu shows the score to beat on the difficulty the next round will use.
+	for mode in GameMode.ALL:
+		main_menu.set_best_score(
+			mode, game_session.get_high_scores(mode, settings_service.obstacle_difficulty)
+		)
 
 func _update_menu_focus() -> void:
 	var current_state = ui_state_manager.current_state
@@ -408,8 +437,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func _on_scores_pressed() -> void:
-	high_scores_menu.mode_selector.select(game_session.current_mode)
-	high_scores_menu.update_scores(game_session.get_all_high_scores())
+	high_scores_menu.update_scores(
+		game_session.get_all_high_scores(),
+		ScoreTable.key(game_session.current_mode, game_session.current_difficulty)
+	)
 	ui_state_manager.change_state(ui_state_manager.UIState.HIGH_SCORES)
 
 func _on_layouts_pressed() -> void:
@@ -444,7 +475,9 @@ func _on_restart_pressed() -> void:
 	start_new_round()
 
 func _on_new_layout_pressed() -> void:
-	_start_obstacles(WorldSeed.roll(game_session.current_world_seed))
+	_start_obstacles(
+		WorldSeed.roll(game_session.current_world_seed), game_session.current_difficulty
+	)
 
 func _close_submenu() -> void:
 	if game_session.is_round_paused():
@@ -474,6 +507,8 @@ func _update_mode_label() -> void:
 	if game_session.current_mode == GameMode.Value.PITFALL and gameplay.model != null:
 		var remaining := gameplay.model.foods_until_next_pit()
 		label_text += "  •  Next pit in %d %s" % [remaining, "meal" if remaining == 1 else "meals"]
+	elif game_session.current_mode == GameMode.Value.OBSTACLES:
+		label_text += "  •  %s" % ObstacleDifficulty.display_name(game_session.current_difficulty)
 	mode_display_label.text = label_text
 
 func _on_window_resize() -> void:

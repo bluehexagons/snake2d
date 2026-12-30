@@ -69,6 +69,15 @@ func _expect_seed_entry() -> void:
 	check.expect_true(menu.world_seed != 48213, "Shuffle picks another layout")
 	check.expect_equal(line.text, str(menu.world_seed), "Shuffle shows the seed to share")
 	menu.show_seed(48213)
+	var chosen: Array[ObstacleDifficulty.Value] = []
+	menu.difficulty_chosen.connect(func(difficulty: ObstacleDifficulty.Value) -> void: chosen.append(difficulty))
+	walls_before = menu.preview.wall_cells.duplicate()
+	var hard_item := menu.difficulty_selector.get_item_index(ObstacleDifficulty.Value.HARD)
+	menu.difficulty_selector.select(hard_item)
+	menu.difficulty_selector.item_selected.emit(hard_item)
+	check.expect_equal(chosen, [ObstacleDifficulty.Value.HARD] as Array[ObstacleDifficulty.Value], "picking a difficulty reports it once")
+	check.expect_equal(menu.world_seed, 48213, "changing the difficulty keeps the seed")
+	check.expect_true(menu.preview.wall_cells != walls_before, "the preview follows the difficulty")
 	_expect_controller_seed_entry(menu)
 	menu.free()
 	await process_frame
@@ -114,7 +123,7 @@ func _expect_score_mode_starts_at_top() -> void:
 	for index in 100:
 		classic.append(1000 - index)
 		pitfall.append(2000 - index)
-	scores.update_scores({"classic": classic, "pitfall": pitfall})
+	scores.update_scores({"classic": classic, "pitfall": pitfall}, "classic")
 	for frame in 5:
 		await process_frame
 	scores.scroll_container.scroll_vertical = 500
@@ -143,8 +152,9 @@ func _expect_score_mode_starts_at_top() -> void:
 	Input.action_release(&"ui_down")
 	check.expect_equal(scores.scroll_container.scroll_vertical, position, "mode picker input leaves the background table alone")
 	scores.mode_selector.get_popup().hide()
-	scores.mode_selector.select(GameMode.Value.PITFALL)
-	scores.mode_selector.item_selected.emit(GameMode.Value.PITFALL)
+	var pitfall_item := ScoreTable.keys().find("pitfall")
+	scores.mode_selector.select(pitfall_item)
+	scores.mode_selector.item_selected.emit(pitfall_item)
 	check.expect_equal(scores.scores_list.get_child_count(), 100, "switching modes replaces rows immediately")
 	check.expect_equal(scores.scores_list.get_child(0).get_node("Score").text, "2000", "the new mode's highest score appears first")
 	check.expect_equal(scores.scroll_container.scroll_vertical, 0, "each score table opens at rank one")

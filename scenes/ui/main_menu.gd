@@ -37,6 +37,11 @@ func set_pitfall_cadence(foods_per_pit: int) -> void:
 		else "A new pit appears every %d meals." % foods_per_pit
 	)
 
+func set_obstacle_difficulty(difficulty: ObstacleDifficulty.Value) -> void:
+	obstacles_button.set_description(
+		"%s walls, new every time." % ObstacleDifficulty.display_name(difficulty)
+	)
+
 func set_best_score(mode: GameMode.Value, high_scores: Array[int]) -> void:
 	get_mode_button(mode).set_best_score(0 if high_scores.is_empty() else high_scores[0])
 

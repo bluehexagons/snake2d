@@ -45,11 +45,14 @@ func _mode_score_tables_round_trip_separately() -> void:
 		"classic": [20, 10],
 		"pitfall": [35, 15],
 		"obstacles": [50, 5],
+		"obstacles_expert": [30],
 	})
 	var loaded := store.load_high_scores_by_mode()
 	check.expect_equal(loaded.classic, [20, 10], "Classic scores round-trip in their own table")
 	check.expect_equal(loaded.pitfall, [35, 15], "Pitfall scores round-trip in their own table")
 	check.expect_equal(loaded.obstacles, [50, 5], "Obstacle scores round-trip in their own table")
+	check.expect_equal(loaded.obstacles_expert, [30], "each Obstacles difficulty has its own table")
+	check.expect_equal(loaded.obstacles_easy, [], "a file without a difficulty leaves its table empty")
 	store.free()
 
 func _legacy_score_arrays_are_migrated_on_read() -> void:
@@ -120,6 +123,7 @@ func _settings_round_trip_and_reset() -> void:
 	settings.set_cue_volume_percent(AudioService.Cue.COLLISION, 150.0)
 	settings.toggle_fullscreen()
 	settings.toggle_reduced_motion()
+	settings.set_obstacle_difficulty(ObstacleDifficulty.Value.EXPERT)
 	settings.toggle_grid()
 	settings.toggle_gameplay_fps_limit()
 
@@ -135,6 +139,7 @@ func _settings_round_trip_and_reset() -> void:
 	check.expect_true(loaded.reduced_motion, "reduced-motion state round-trips")
 	check.expect_false(loaded.grid_enabled, "gameplay-grid state round-trips")
 	check.expect_true(loaded.limit_gameplay_fps, "the gameplay frame limit round-trips")
+	check.expect_equal(loaded.obstacle_difficulty, ObstacleDifficulty.Value.EXPERT, "the difficulty round-trips")
 
 	loaded.reset_settings()
 	var reset := SettingsService.new()
@@ -148,6 +153,7 @@ func _settings_round_trip_and_reset() -> void:
 	check.expect_false(reset.reduced_motion, "reset restores motion")
 	check.expect_true(reset.grid_enabled, "reset restores the gameplay grid")
 	check.expect_false(reset.limit_gameplay_fps, "reset restores normal frame pacing")
+	check.expect_equal(reset.obstacle_difficulty, ObstacleDifficulty.Value.NORMAL, "reset restores Normal difficulty")
 
 	settings.free()
 	loaded.free()
@@ -262,6 +268,7 @@ func _malformed_settings_keep_safe_defaults() -> void:
 	config.set_value("audio", "food_percent", -15.0)
 	config.set_value("display", "grid_enabled", [])
 	config.set_value("display", "limit_gameplay_fps", "true")
+	config.set_value("gameplay", "obstacle_difficulty", 7)
 	config.save(settings_path)
 	var settings := SettingsService.new()
 	settings.settings_path = settings_path
@@ -273,6 +280,7 @@ func _malformed_settings_keep_safe_defaults() -> void:
 	check.expect_equal(settings.get_cue_volume_percent(AudioService.Cue.MENU), 100.0, "older settings default to full category volume")
 	check.expect_true(settings.grid_enabled, "invalid grid values keep the default")
 	check.expect_false(settings.limit_gameplay_fps, "invalid frame limit values keep the default")
+	check.expect_equal(settings.obstacle_difficulty, ObstacleDifficulty.Value.NORMAL, "an unknown difficulty keeps the default")
 	for value in [NAN, INF, -INF]:
 		config.set_value("audio", "effects_volume_db", value)
 		config.set_value("audio", "collision_percent", value)

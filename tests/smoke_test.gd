@@ -231,9 +231,13 @@ func _run_smoke_test() -> void:
 		_fail("Expected the layout link to open the layout screen.")
 		return
 	main.layout_menu.show_seed(424242)
+	main.settings_service.set_obstacle_difficulty(ObstacleDifficulty.Value.EXPERT)
 	var previewed_walls := main.layout_menu.preview.wall_cells.duplicate()
 	main.layout_menu.play_button.pressed.emit()
 	await get_tree().process_frame
+	if main.game_session.current_difficulty != ObstacleDifficulty.Value.EXPERT:
+		_fail("Expected the chosen difficulty to reach the session.")
+		return
 	if main.game_session.current_world_seed != 424242:
 		_fail("Expected the chosen seed to reach the session.")
 		return

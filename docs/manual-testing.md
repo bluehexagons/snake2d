@@ -9,8 +9,9 @@ Headless tests verify rules and scene behavior, but cannot establish real-device
 | Controller | Navigate all menus, start each mode, change a layout seed digit by digit, adjust volume, cancel and accept reset dialogs | Focus stays in the active panel; sliders and seed input remain usable |
 | Controller in another window | Pause by switching to another window, then press Start, B and the D-pad there | The round stays paused and the menu selection does not move |
 | Controller at rest | Move the mouse during a round with a controller connected and untouched | Neutral/deadzone/unmapped axes do not hide the mouse cursor; mapped stick movement still switches to controller input |
-| Layout seeds | Open Choose a layout, shuffle, type a seed, paste text such as "Seed 48213", and paste an oversized number | The preview follows each change. Only digits stay, up to nine, and Play starts the previewed walls. |
-| Web touch seed entry | On a phone, open Choose a layout, tap the Seed field, replace the seed, dismiss the keyboard and play | The numeric keyboard opens and the round builds the previewed walls. The pause menu shows the seed. |
+| Obstacles difficulty | Open Difficulty and layout, pick each difficulty and shuffle a few times. Play one, use New Layout, then reopen the game | The walls get denser from Easy to Expert, Easy walls have no corners and only Expert builds rooms. New Layout keeps the difficulty, and so does reopening the game. Each difficulty has its own list in High Scores. |
+| Layout seeds | Open Difficulty and layout, shuffle, type a seed, paste text such as "Seed 48213", and paste an oversized number | The preview follows each change. Only digits stay, up to nine, and Play starts the previewed walls. |
+| Web touch seed entry | On a phone, open Difficulty and layout, tap the Seed field, replace the seed, dismiss the keyboard and play | The numeric keyboard opens and the round builds the previewed walls. The pause menu shows the seed. |
 | Fast menu changes | Open Options and immediately go back; press Start then immediately move or pause | Fading panels cannot take focus, activate buttons, or swallow gameplay input |
 | Crash and results | Crash while still pressing keys, tapping or holding a direction | The crash stays in view for half a second, then the results open with the replay button selected |
 | Pause and resume | Pause a fast round, change a setting in Options, go back and resume. Resume again by steering | The snake waits about half a second, or moves as soon as you steer |
@@ -27,7 +28,7 @@ Headless tests verify rules and scene behavior, but cannot establish real-device
 | 30 FPS Limit | Enable in desktop Options, play a round, pause and resume, then restart the app | Moving play uses up to 30 FPS with the same grid speed, menus and pause use the normal idle policy, and the setting survives restart. Web Options omits the setting. |
 | Audio | Play at starting and maximum speed, eat, lose, pause and navigate menus quickly. Adjust Effects Volume again during the food preview, then mute and unmute. | Food and collision cues stay distinct. Fast movement and menu focus stay quiet. Active cues end without a click or sudden cut. New cues use the selected volume, and mute prevents new playback while active cues finish. |
 | Audio categories | Adjust each sound slider. Set Movement to 0%, reopen the game, then play a round and navigate menus. | The sliders preview their own cues. Only the movement taps are silent after reopening. Reset Settings restores every category to 100%. |
-| Save/reload | Change settings and earn scores in all modes; restart the application | Settings persist and scores remain separated by mode |
+| Save/reload | Change settings and earn scores in all modes; restart the application | Settings persist and scores remain separated by mode and Obstacles difficulty |
 | Blocked saves | Open the Web build with site data blocked, then finish a scoring round and change a setting. On desktop, make the save folder read-only first. | Results and Options show one line saying what will be lost. Rounds and first launches show nothing. |
 
 Use a temporary OS account or back up saves before manually testing reset actions. Automated persistence and smoke tests already use disposable paths.
@@ -465,3 +466,33 @@ A Web build of `54bfaf0` on Debian 13, before releasing 1.3.15:
   game carried on without sound.
 - Still unverified: Safari on Apple hardware, real phones, physical controllers
   and sound in WebKit.
+
+## Obstacles difficulty — 2026-12-30
+
+Godot 4.8 stable on Debian 13, with the changes accompanying this record. A
+scripted player headed for food by the shortest route and reacted late in 3% of
+its steps. Its average meals per round stand in for how hard a layout is. They
+compare layouts with each other and do not predict a person's score.
+
+| Walls | Average meals | Wall cells |
+| --- | --- | --- |
+| None (Classic) | 37 | 0 |
+| Version 1.3.15 | 26 | 8 to 42 |
+| Easy | 28 to 29 | 18 to 21 |
+| Normal | 25 | 31 to 35 |
+| Hard | 22 | 38 to 53 |
+| Expert | 15 | 42 to 69 |
+
+- Over about 70 layouts with 70 rounds each, the average differed between
+  layouts by 4.6 meals (standard deviation) in 1.3.15 and by 2.2 on Normal.
+- In 1.3.15, 521 Ribbons seeds built only 36 different boards. Of 300 seeds on
+  each difficulty, Easy built 258 different boards and the others at least 293.
+- Generating a layout took 5 to 13 ms on average and 71 ms at most.
+- All source suites, the composed-scene smoke, the Bash tooling tests and the
+  packaged Web check passed. Captures of the menus, both pickers, the pause
+  screen and rounds were reviewed at desktop and phone sizes.
+- In Chrome emulating a 390×844 phone, tapping chose Expert, the round had the
+  previewed walls, and Expert was still chosen after a reload. A Classic score
+  from the published 1.3.15 build appeared after updating to this one.
+- Still unverified: how the four difficulties feel to people, and choosing one
+  on a real phone or with a physical controller.

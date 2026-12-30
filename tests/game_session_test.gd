@@ -9,14 +9,17 @@ class FakeGameplay extends Gameplay:
 	var cleanup_count := 0
 	var started_mode: GameMode.Value = GameMode.Value.CLASSIC
 	var started_seed := 0
+	var started_difficulty := ObstacleDifficulty.DEFAULT
 
 	func start_game(
 		mode: GameMode.Value = GameMode.Value.CLASSIC,
-		world_seed: int = 0
+		world_seed: int = 0,
+		difficulty := ObstacleDifficulty.DEFAULT
 	) -> void:
 		start_count += 1
 		started_mode = mode
 		started_seed = world_seed
+		started_difficulty = difficulty
 
 	func cleanup() -> void:
 		cleanup_count += 1
@@ -119,6 +122,7 @@ func _initialize() -> void:
 	game_session.end_round(1)
 	check.expect_equal(game_session.state, GameSession.State.MAIN_MENU, "a listener's menu transition is not overwritten")
 
+	_expect_a_score_list_for_each_difficulty(game_session, gameplay, high_score_store)
 	_expect_early_exit_keeps_the_score(game_session, gameplay, high_score_store)
 	_expect_unfinished_rounds_keep_the_score(game_session, gameplay, high_score_store)
 
@@ -132,6 +136,25 @@ func _initialize() -> void:
 	gameplay.free()
 	high_score_store.free()
 	check.finish(self, "Game session test")
+
+func _expect_a_score_list_for_each_difficulty(
+	game_session: GameSession, gameplay: FakeGameplay, high_score_store: FakeHighScoreStore
+) -> void:
+	game_session.clear_high_scores()
+	var obstacles := GameMode.Value.OBSTACLES
+	for difficulty in ObstacleDifficulty.ALL:
+		game_session.start_new_round(obstacles, 48213, difficulty)
+		check.expect_equal(gameplay.started_difficulty, difficulty, "the chosen difficulty reaches gameplay")
+		gameplay.game_over.emit(40 - difficulty * 10)
+		check.expect_true(game_session.new_personal_best, "a lower score still leads a harder list")
+	for difficulty in ObstacleDifficulty.ALL:
+		check.expect_equal(
+			game_session.get_high_scores(obstacles, difficulty), [40 - difficulty * 10],
+			"%s keeps its own scores" % ObstacleDifficulty.display_name(difficulty)
+		)
+	check.expect_equal(high_score_store.stored_tables.obstacles, [30], "Normal continues the list from earlier versions")
+	check.expect_equal(game_session.get_all_high_scores().obstacles_expert, [10], "every list reaches the High Scores screen")
+	game_session.return_to_menu()
 
 func _expect_early_exit_keeps_the_score(
 	game_session: GameSession, gameplay: FakeGameplay, high_score_store: FakeHighScoreStore

@@ -47,21 +47,19 @@ func _read_tables(path: String, tables: Dictionary) -> bool:
 			var stored_tables = loaded.get("scores_by_mode")
 			if not stored_tables is Dictionary:
 				return false
-			for mode in GameMode.ALL:
-				var mode_key := GameMode.key(mode)
-				var scores = stored_tables.get(mode_key, [])
+			for key in ScoreTable.keys():
+				var scores = stored_tables.get(key, [])
 				if scores is Array:
-					tables[mode_key] = _sanitize_untyped_scores(scores)
+					tables[key] = _sanitize_untyped_scores(scores)
 			return true
 	return false
 
 func save_high_scores_by_mode(score_tables: Dictionary) -> void:
 	var sanitized_tables := empty_score_tables()
-	for mode in GameMode.ALL:
-		var mode_key := GameMode.key(mode)
-		var scores = score_tables.get(mode_key, [])
+	for key in ScoreTable.keys():
+		var scores = score_tables.get(key, [])
 		if scores is Array:
-			sanitized_tables[mode_key] = _sanitize_untyped_scores(scores)
+			sanitized_tables[key] = _sanitize_untyped_scores(scores)
 	var save_data = {
 		"version": SAVE_VERSION,
 		"scores_by_mode": sanitized_tables,
@@ -89,8 +87,8 @@ func save_high_scores(scores: Array[int]) -> void:
 
 func empty_score_tables() -> Dictionary:
 	var tables := {}
-	for mode in GameMode.ALL:
-		tables[GameMode.key(mode)] = [] as Array[int]
+	for key in ScoreTable.keys():
+		tables[key] = [] as Array[int]
 	return tables
 
 func sanitize_high_scores(scores: Array[int]) -> Array[int]:

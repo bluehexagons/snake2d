@@ -15,8 +15,8 @@ var _score_tables: Dictionary = {}
 
 func _ready() -> void:
 	back_button.pressed.connect(_on_back_pressed)
-	for mode in GameMode.ALL:
-		mode_selector.add_item(GameMode.display_name(mode), mode)
+	for table in ScoreTable.keys():
+		mode_selector.add_item(ScoreTable.NAMES[table])
 	mode_selector.item_selected.connect(_on_mode_selected)
 	scroll_container.gui_input.connect(_on_score_list_input)
 	scroll_container.get_v_scroll_bar().visibility_changed.connect(_update_scroll_bar_gap)
@@ -37,8 +37,9 @@ func _on_score_list_input(event: InputEvent) -> void:
 	if scroll_container.scroll_vertical != previous or event.is_echo():
 		scroll_container.accept_event()
 
-func update_scores(score_tables: Dictionary) -> void:
+func update_scores(score_tables: Dictionary, selected_table: String) -> void:
 	_score_tables = score_tables.duplicate(true)
+	mode_selector.select(ScoreTable.keys().find(selected_table))
 	_show_selected_scores()
 
 func _on_mode_selected(_index: int) -> void:
@@ -50,9 +51,8 @@ func _show_selected_scores() -> void:
 		scores_list.remove_child(child)
 		child.queue_free()
 
-	var mode := mode_selector.get_selected_id() as GameMode.Value
 	var scores: Array[int] = []
-	scores.assign(_score_tables.get(GameMode.key(mode), []))
+	scores.assign(_score_tables.get(ScoreTable.keys()[mode_selector.selected], []))
 	if scores.is_empty():
 		var empty_label := Label.new()
 		empty_label.text = "No scores in this mode yet"

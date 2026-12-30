@@ -1,15 +1,17 @@
 class_name LayoutMenu
 extends ScrollContainer
 
-## Previews the walls a seed builds before starting an Obstacles round with it.
+## Sets the difficulty and previews the walls a seed builds before an Obstacles round.
 
 signal play_requested(world_seed: int)
+signal difficulty_chosen(difficulty: ObstacleDifficulty.Value)
 signal layouts_closed
 
-const SHARE_HINT := "The same seed always builds the same walls."
+const SHARE_HINT := "The same difficulty and seed always build the same walls."
 const DIGIT_HINT := "Up and down change the digit. Left and right move."
 
 @onready var preview: BoardPreview = %Preview
+@onready var difficulty_selector: OptionButton = %DifficultySelector
 @onready var seed_input: LineEdit = %SeedInput
 @onready var shuffle_button: Button = %ShuffleButton
 @onready var hint_label: Label = %SeedHint
@@ -17,6 +19,7 @@ const DIGIT_HINT := "Up and down change the digit. Left and right move."
 @onready var back_button: Button = %BackButton
 
 var world_seed := WorldSeed.roll()
+var difficulty := ObstacleDifficulty.DEFAULT
 
 var _rules: GameRules
 ## The digit a controller is changing, or -1.
@@ -24,6 +27,10 @@ var _digit := -1
 var _stick_held := false
 
 func _ready() -> void:
+	for value in ObstacleDifficulty.ALL:
+		difficulty_selector.add_item(ObstacleDifficulty.display_name(value), value)
+	difficulty_selector.item_selected.connect(_on_difficulty_selected)
+	show_difficulty(difficulty)
 	seed_input.text_changed.connect(_on_seed_text_changed)
 	seed_input.text_submitted.connect(func(_text: String) -> void: _play())
 	seed_input.focus_exited.connect(_on_seed_input_left)
@@ -35,6 +42,16 @@ func _ready() -> void:
 func configure(rules: GameRules) -> void:
 	_rules = rules
 	_update_preview()
+
+func show_difficulty(value: ObstacleDifficulty.Value) -> void:
+	difficulty_selector.select(difficulty_selector.get_item_index(value))
+	if value != difficulty:
+		difficulty = value
+		_update_preview()
+
+func _on_difficulty_selected(_index: int) -> void:
+	show_difficulty(difficulty_selector.get_selected_id() as ObstacleDifficulty.Value)
+	difficulty_chosen.emit(difficulty)
 
 func show_seed(value: int) -> void:
 	world_seed = value
@@ -63,7 +80,7 @@ func _update_preview() -> void:
 		return
 	var walls: Array[Vector2i] = []
 	walls.assign(ObstaclePatternGenerator.generate(
-		_rules.board_size_cells(), _rules.spawn_cell(), world_seed
+		_rules.board_size_cells(), _rules.spawn_cell(), world_seed, difficulty
 	).cells)
 	preview.show_walls(_rules.board_size_cells(), _rules.spawn_cell(), walls)
 
@@ -138,7 +155,7 @@ func _stop_changing_digits() -> void:
 	hint_label.text = SHARE_HINT
 
 func get_buttons() -> Array[Button]:
-	return [shuffle_button, play_button, back_button]
+	return [difficulty_selector, shuffle_button, play_button, back_button]
 
 func get_default_focus() -> Button:
 	return play_button
