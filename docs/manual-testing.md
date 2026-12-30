@@ -366,3 +366,17 @@ record:
 
 Physical-device and other-browser coverage remains as listed above. Raw logs
 and captures remain private and outside Git.
+
+## Godot 4.8 upgrade — 2026-12-29
+
+Godot 4.8 stable on CachyOS, revision `05fe319`:
+
+- All source suites, the composed-scene smoke, the Bash tooling tests, the three
+  release exports and Linux packaged startup passed.
+- Seven suites also passed rendered with software OpenGL on a virtual X display.
+  Menu captures from 4.7.2 and 4.8 were compared at every tested size and density.
+  The sampled pairs share the same layout and differ only in glyph antialiasing.
+- Headless Brave ran the Web export without console errors. Options and
+  Alt+Enter each entered and left fullscreen, and the Options label followed.
+- Still unverified: a physical gamepad in another window, audible quality, touch,
+  Firefox and Safari.
