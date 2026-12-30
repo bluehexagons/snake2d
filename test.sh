@@ -47,10 +47,20 @@ run_linux_export_smoke() (
     XDG_DATA_HOME="$smoke_dir/data" run_and_check_logs "" "$PROJECT_DIR/out/linux64/snake.x86_64" --headless --quit-after 1
 )
 
+# Plays an already packaged archive, so a release tests the files it publishes.
+run_web_archive_check() {
+    if [[ ! -d "$PROJECT_DIR/tests/web/node_modules" ]]; then
+        echo "Error: Browser driver not installed. Run: npm ci --prefix tests/web" >&2
+        return 1
+    fi
+    node "$PROJECT_DIR/tests/web/check.mjs" archive "${1:-$PROJECT_DIR/dist/snake-web.zip}"
+}
+
 show_usage() {
-    echo "Usage: $0 [source|linux-export|all]"
+    echo "Usage: $0 [source|linux-export|web-archive [ZIP]|all]"
     echo "source        Run the Godot headless smoke test against the project source"
     echo "linux-export  Run the Godot headless smoke test against the built Linux export"
+    echo "web-archive   Play the packaged Web archive in Chrome (default: dist/snake-web.zip)"
     echo "all           Run the source smoke test, build the Linux export, then smoke-test it"
 }
 
@@ -62,6 +72,9 @@ case "$MODE" in
         ;;
     linux-export)
         run_linux_export_smoke
+        ;;
+    web-archive)
+        run_web_archive_check "${2:-}"
         ;;
     all)
         run_source_smoke

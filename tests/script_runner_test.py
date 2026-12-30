@@ -212,6 +212,24 @@ echo 'disposable settings' > "$XDG_DATA_HOME/settings.cfg"
         self.assertNotEqual(self.run_script(mode="linux-export").returncode, 0)
 
     @unittest.skipUnless(shutil.which("zip"), "release packaging requires zip")
+    def test_web_archive_check_needs_its_driver_and_reports_failure(self):
+        missing = self.run_script(mode="web-archive")
+        self.assertNotEqual(0, missing.returncode)
+        self.assertIn("npm ci --prefix tests/web", missing.stdout)
+
+        (self.project / "tests/web/node_modules").mkdir(parents=True)
+        tools = self.project / "tools"
+        tools.mkdir()
+        node = tools / "node"
+        write_fixture(node, '#!/bin/bash\nprintf "%s\\n" "$@"\nexit "${FIXTURE_NODE_STATUS:-0}"\n')
+        node.chmod(0o755)
+        path = f"{tools}{os.pathsep}{os.environ['PATH']}"
+        passed = self.run_script(mode="web-archive", PATH=path)
+        self.assertEqual(0, passed.returncode, passed.stdout)
+        self.assertRegex(passed.stdout, r"tests/web/check\.mjs\narchive\n.*dist/snake-web\.zip\n")
+        failed = self.run_script(mode="web-archive", PATH=path, FIXTURE_NODE_STATUS="1")
+        self.assertNotEqual(0, failed.returncode)
+
     def test_release_archives_include_only_runtime_files_and_licenses(self):
         licenses = ("LICENSE", "AveriaSansLibre-Regular OFL.txt", "licenses/GODOT_LICENSE.txt",
                     "licenses/GODOT_COPYRIGHT.txt")

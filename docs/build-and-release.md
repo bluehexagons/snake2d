@@ -61,6 +61,24 @@ Windows archive on a separate Windows runner. Update the two upstream files in
 `licenses/` when changing the Godot version pin. They currently match the
 [Godot 4.8 source used for the export templates](https://github.com/godotengine/godot/tree/6b1d9928d).
 
+### Play the Web archive
+
+`./test.sh web-archive` extracts `dist/snake-web.zip`, serves it on loopback and
+plays it in Google Chrome. It needs `unzip`, Node.js 22 or later, Chrome and the
+pinned browser driver:
+
+```bash
+npm ci --prefix tests/web
+./test.sh web-archive
+```
+
+The check starts Classic, steers into a wall, plays again, pauses and returns
+to the menu. It then turns sound off, waits for that setting to reach the
+browser's storage, and reloads the page. Failed requests, script errors and a
+blank canvas stop it. Set `CHROME_BIN` to use another Chromium build. Set
+`SNAKE_WEB_EVIDENCE` to a directory to keep the browser log and a screenshot
+when it fails.
+
 ### Serving the Web build
 
 For the managed development snapshot, follow the
@@ -134,7 +152,8 @@ For the built Linux export, run:
 ./test.sh linux-export
 ```
 
-`test.sh all` runs both paths end to end. The source suite includes model,
+`test.sh all` runs both paths end to end. `test.sh web-archive` plays a
+[packaged Web archive](#play-the-web-archive). The source suite includes model,
 service, input, layout, window lifecycle and scripted Classic playtest checks.
 It ends with a smoke test that composes the main scene and starts a playable
 round. Tests that use saved data inject disposable paths. Bash and PowerShell
@@ -163,14 +182,40 @@ The GitHub release workflow checks the tagged version against `project.godot`,
 then tests and exports the Web, Windows, and Linux builds before publishing.
 If the push fails, the helper prints the command to retry the same commit and tag.
 
-Publication waits for a separate Windows runner to extract and start the actual
-Windows archive without an installed editor. The tested archives are retained
-as one immutable build artifact. The publish job downloads and signs GitHub
+Publication waits for two checks of the archives themselves. A separate Windows
+runner extracts and starts the Windows archive without an installed editor, and
+a Linux runner [plays the Web archive](#play-the-web-archive) in Chrome. The
+tested archives are retained as one immutable build artifact. The publish job downloads and signs GitHub
 build provenance for those ZIPs, then attaches the same files to the release.
-CI uses the same flat archive layout and package check.
+CI uses the same flat archive layout and package checks.
 
 After the release is published, the workflow deploys the same Web archive to
-[GitHub Pages](https://bluehexagons.github.io/snake2d/).
+[GitHub Pages](https://bluehexagons.github.io/snake2d/). It finishes by checking
+that the live page serves the released files, then playing them there.
+
+### Check the live builds
+
+itch.io uploads wait for your approval, so the release run cannot check them.
+After an upload finishes, run:
+
+```bash
+gh workflow run live-web.yml --field hosts='["itch"]'
+```
+
+[`live-web.yml`](../.github/workflows/live-web.yml) downloads the Web archive
+from the latest release, compares it with the files the host serves and plays
+the live page. It also runs daily for both hosts. A daily failure for itch.io
+right after a release usually means that upload still needs approval. The first
+line of the failure says whether the files differ or the game did not work.
+To check from a local machine:
+
+```bash
+gh release download --pattern snake-web.zip --dir dist --clobber
+node tests/web/check.mjs live https://bluehexagons.itch.io/a-simple-snake-game dist/snake-web.zip
+```
+
+Releases before 1.3.15 do not report their current screen to the page. The live
+check confirms that those start and draw the menu, and says so.
 
 Verify a ZIP from a release that includes signed provenance with GitHub CLI:
 

@@ -97,3 +97,9 @@ jobs:
     uses: ./.github/workflows/windows-package.yml
     with:
       artifact-name: godot-build
+
+  web-package:
+    needs: build
+    uses: ./.github/workflows/web-package.yml
+    with:
+      artifact-name: godot-build

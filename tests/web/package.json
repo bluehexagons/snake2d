@@ -1,0 +1,10 @@
+{
+  "name": "snake2d-web-check",
+  "private": true,
+  "description": "Plays the Web archive and the live builds in Chrome.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

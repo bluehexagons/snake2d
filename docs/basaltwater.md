@@ -46,6 +46,7 @@ archive contains `index.html` at its root. [A Simple Snake Game on itch.io](http
    it, set **GitHub Actions workflow** to `release.yml` in the destination settings.
 3. Open **GitHub releases**, select a published tag, and prepare its archives.
    Review the tag, exact filenames, and channels before approving the uploads.
+4. After the upload finishes, [check the live itch.io build](build-and-release.md#check-the-live-builds).
 
 The release workflow attests the same ZIPs that it attaches to the GitHub
 Release. After the first signed release, enable **Require signed GitHub

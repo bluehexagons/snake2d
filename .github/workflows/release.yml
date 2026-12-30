@@ -59,8 +59,14 @@ jobs:
     with:
       artifact-name: release-build
 
+  web-package:
+    needs: build
+    uses: ./.github/workflows/web-package.yml
+    with:
+      artifact-name: release-build
+
   publish:
-    needs: [build, windows-package]
+    needs: [build, windows-package, web-package]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -126,3 +132,12 @@ jobs:
     - name: Deploy GitHub Pages
       id: deployment
       uses: actions/deploy-pages@v5
+
+  # itch.io uploads wait for approval, so live-web.yml covers them separately.
+  live-pages:
+    needs: pages
+    uses: ./.github/workflows/live-web.yml
+    with:
+      hosts: '["pages"]'
+      # Pages can keep serving cached files for ten minutes after a deployment.
+      wait-seconds: '900'

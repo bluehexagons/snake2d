@@ -1,0 +1,70 @@
+name: Check live Web builds
+
+# Plays the published builds after confirming they serve the released files.
+# The release workflow calls this for GitHub Pages. An itch.io upload waits for
+# approval outside GitHub, so run this by hand afterward or let the daily run
+# pick it up.
+on:
+  workflow_call:
+    inputs:
+      hosts:
+        description: JSON list of hosts to check
+        type: string
+        required: true
+      wait-seconds:
+        description: How long a host may take to serve the released files
+        type: string
+        default: '0'
+  workflow_dispatch:
+    inputs:
+      hosts:
+        description: Hosts to check
+        type: choice
+        options: ['["pages", "itch"]', '["pages"]', '["itch"]']
+        default: '["pages", "itch"]'
+      wait-seconds:
+        description: How long a host may take to serve the released files
+        type: string
+        default: '0'
+  schedule:
+    - cron: '23 14 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    name: Play ${{ matrix.host }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        host: ${{ fromJSON(inputs.hosts || '["pages", "itch"]') }}
+    env:
+      PAGE_URL: ${{ matrix.host == 'itch' && 'https://bluehexagons.itch.io/a-simple-snake-game' || 'https://bluehexagons.github.io/snake2d/' }}
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Download the latest released Web archive
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: gh release download --pattern snake-web.zip --dir dist
+
+    - name: Install the browser driver
+      run: npm ci --prefix tests/web
+
+    - name: Play the live build
+      env:
+        SNAKE_WEB_EVIDENCE: ${{ runner.temp }}/web-evidence
+        WAIT_SECONDS: ${{ inputs.wait-seconds || '0' }}
+      run: node tests/web/check.mjs live "$PAGE_URL" dist/snake-web.zip --wait "$WAIT_SECONDS"
+
+    - name: Upload failure evidence
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: live-${{ matrix.host }}-evidence
+        path: ${{ runner.temp }}/web-evidence
+        if-no-files-found: ignore
+        retention-days: 7

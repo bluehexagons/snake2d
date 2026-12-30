@@ -112,6 +112,11 @@ targets fixed. Reduced Motion completes that fade immediately. A focus target
 may be any `Control`, and returning from a main-menu screen restores focus
 to the button that opened it. See the [Control input inheritance reference](https://docs.godotengine.org/en/stable/classes/class_control.html#class-control-property-mouse-behavior-recursive).
 
+On Web, `Main` copies the current `UIStateManager` state name to the page as
+`data-snake-screen` on the root element. The browser check in `tests/web/` reads
+it to follow a round, because a canvas exposes no elements. The game never reads
+it back.
+
 ## Coordinates and timing
 
 The model uses `Vector2i` cells. Presentation converts cells to pixel positions using `GameRules.cell_size`. Keeping that conversion at the adapter boundary prevents interpolation or camera motion from affecting collision rules.
@@ -316,6 +321,9 @@ The source suite covers these boundaries:
 The source suite also runs a scripted Classic round from the menu through
 pause, wall collision and retry. A native rendering run can retain milestone
 captures and assertion results. See the [Basaltwater playtest recipe](basaltwater.md#repeatable-classic-playtest).
+
+`tests/web/check.mjs` plays the packaged Web archive in Chrome before a release
+is published, then plays the live builds. See [building and releasing](build-and-release.md#play-the-web-archive).
 
 Run all source checks with `./test.sh source`. Each suite must print its explicit success marker as well as exit without errors; reaching the smoke scene frame limit is not success. Persistence tests and the composed scene use per-process disposable save paths, injected before configuration runs.
 

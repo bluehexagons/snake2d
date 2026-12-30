@@ -32,6 +32,10 @@ standard library only). It checks missing engines, failure exit codes, stderr
 errors, missing success markers, deadlines, output validation, and packaged
 startup outside the checkout using paths with spaces and non-ASCII characters.
 
+After changes that affect the Web build, [play its archive in Chrome](docs/build-and-release.md#play-the-web-archive)
+with `./test.sh web-archive`. If a menu change moves a control that check uses,
+update the keys in `tests/web/check.mjs`.
+
 Use the [manual testing matrix](docs/manual-testing.md) for physical devices,
 browser interaction and audible quality. The [Basaltwater guide](docs/basaltwater.md)
 covers hosted previews, native checks and a repeatable rendered Classic playtest.

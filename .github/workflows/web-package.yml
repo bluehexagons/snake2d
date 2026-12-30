@@ -1,0 +1,42 @@
+name: Play Web package
+
+on:
+  workflow_call:
+    inputs:
+      artifact-name:
+        description: Artifact containing the release-shaped snake-web.zip
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - uses: actions/checkout@v7
+
+    - uses: actions/download-artifact@v8
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: dist/
+
+    - name: Install the browser driver
+      run: npm ci --prefix tests/web
+
+    # Chrome comes with the runner. The archive is played as built, not rebuilt.
+    - name: Play the Web archive
+      env:
+        SNAKE_WEB_EVIDENCE: ${{ runner.temp }}/web-evidence
+      run: ./test.sh web-archive dist/snake-web.zip
+
+    - name: Upload failure evidence
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: web-package-evidence
+        path: ${{ runner.temp }}/web-evidence
+        if-no-files-found: ignore
+        retention-days: 7

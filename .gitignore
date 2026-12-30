@@ -12,3 +12,4 @@ out
 /.basaltwater/*
 !/.basaltwater/cleanup.json
 !/.basaltwater/publishing.json
+node_modules/

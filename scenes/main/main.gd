@@ -150,6 +150,7 @@ func _ready() -> void:
 	get_tree().root.size_changed.connect(_on_window_resize)
 	_on_window_resize()
 	_update_render_policy()
+	_publish_screen()
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadMotion and not _has_active_joypad_action(event):
@@ -277,7 +278,14 @@ func _on_session_state_changed(old_state: GameSession.State, new_state: GameSess
 			)
 			ui_state_manager.change_state(UIStateManager.UIState.GAME_OVER)
 
+func _publish_screen() -> void:
+	# A canvas has no elements to inspect. Browser checks read the screen here.
+	if OS.has_feature("web"):
+		var page = JavaScriptBridge.get_interface("document").documentElement
+		page.dataset.snakeScreen = ui_state_manager.get_state_name()
+
 func _on_ui_state_changed(old_state: int, new_state: int) -> void:
+	_publish_screen()
 	ui_layer.set_gameplay_pause_visible(new_state == UIStateManager.UIState.GAMEPLAY)
 	save_notice.set_in_menu(new_state != UIStateManager.UIState.GAMEPLAY)
 	controls_tutorial.visible = new_state == UIStateManager.UIState.GAMEPLAY and gameplay.is_waiting_for_input()
