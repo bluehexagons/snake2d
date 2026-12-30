@@ -58,6 +58,7 @@ func _run() -> void:
 	_expect_board_complete_at_start()
 	_expect_pitfall_hud_and_results()
 	await _expect_obstacle_replay()
+	await _expect_world_sizes()
 	await _expect_results_ignore_late_input()
 	_expect_submenu_focus()
 	_expect_current_high_scores()
@@ -152,7 +153,7 @@ func _expect_obstacle_replay() -> void:
 	main.game_session.end_round(0)
 	await _wait_for_results()
 	check.expect_false(main.gameplay_hud.visible, "the results replace the gameplay HUD")
-	check.expect_equal(results.round_details_label.text, "Obstacles, Hard, seed 424242", "results identify the layout behind Retry")
+	check.expect_equal(results.round_details_label.text, "Obstacles, Hard, seed\u00a0424242", "results identify the layout behind Retry")
 	check.expect_equal(results.restart_button.text, "Retry Layout", "the seeded replay action names what it keeps")
 	check.expect_equal(root.gui_get_focus_owner(), results.restart_button, "retry receives focus on the results screen")
 	results.restart_button.pressed.emit()
@@ -176,6 +177,64 @@ func _expect_obstacle_replay() -> void:
 	main.main_menu.classic_button.pressed.emit()
 	main.game_session.pause_round()
 	check.expect_false(main.pause_menu.round_details_label.visible, "modes without a seed pause without one")
+	main.free()
+
+## One size choice covers every mode, and the whole board stays in view.
+func _expect_world_sizes() -> void:
+	var main := _create_main()
+	main.reset_high_scores()
+	var selector := main.main_menu.world_size_selector
+	var best_label := main.main_menu.classic_button.get_node("%BestLabel") as Label
+	for world_size in [WorldSize.Value.SMALL, WorldSize.Value.LARGE, WorldSize.Value.NORMAL]:
+		var size_name := WorldSize.display_name(world_size)
+		var rules := main.game_rules.for_world(world_size)
+		var item := selector.get_item_index(world_size)
+		selector.select(item)
+		selector.item_selected.emit(item)
+		check.expect_equal(main.settings_service.world_size, world_size, "the menu saves a %s world" % size_name)
+		check.expect_equal(main.layout_menu.world_size_selector.get_world_size(), world_size, "the layout screen shows the same size")
+		check.expect_false(best_label.visible, "%s starts without a score to beat" % size_name)
+		for button: Button in [
+			main.main_menu.classic_button, main.main_menu.pitfall_button, main.main_menu.obstacles_button,
+		]:
+			button.pressed.emit()
+			var model := main.gameplay.model
+			check.expect_equal(model.board.size, rules.board_size_cells(), "%s uses the %s board" % [button.name, size_name])
+			check.expect_equal(main.gameplay_grid.line_count(), rules.columns + rules.rows - 2, "the grid covers the %s board" % size_name)
+			check.expect_equal(main.play_area_background.size, Vector2(rules.board_size_pixels()), "the background covers the %s board" % size_name)
+			check.expect_equal(main.camera_node.position, Vector2(rules.board_size_pixels()) / 2.0, "a round opens on the middle of the board")
+			for frame in 2:
+				await process_frame
+			var background := main.play_area_background
+			var on_screen := background.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, background.size)
+			check.expect_true(root.get_visible_rect().encloses(on_screen), "the whole %s board is in view: %s" % [size_name, on_screen])
+			main.game_session.end_round(100 + world_size)
+			main.game_session.return_to_menu()
+		check.expect_equal(best_label.text, "Best %d" % (100 + world_size), "%s keeps its own score to beat" % size_name)
+
+	main.settings_service.set_world_size(WorldSize.Value.LARGE)
+	main.main_menu.obstacles_button.pressed.emit()
+	main.game_session.end_round(0)
+	await _wait_for_results()
+	check.expect_true(main.game_over_panel.round_details_label.text.contains("Large world"), "results name the world size")
+	main.game_over_panel.new_layout_button.pressed.emit()
+	check.expect_equal(main.game_session.current_world_size, WorldSize.Value.LARGE, "New Layout keeps the world size")
+	main.game_session.pause_round()
+	check.expect_true(main.pause_menu.round_details_label.text.contains("Large world"), "the pause menu names the world size")
+	main.game_session.return_to_menu()
+	main.main_menu.scores_button.pressed.emit()
+	check.expect_equal(main.high_scores_menu.world_size_selector.get_world_size(), WorldSize.Value.LARGE, "High Scores opens on the chosen size")
+	check.expect_equal((main.high_scores_menu.scores_list.get_child(0).get_node("Score") as Label).text, "102", "High Scores shows the scores of that size")
+	main.free()
+
+	main = _create_main()
+	check.expect_equal(main.main_menu.world_size_selector.get_world_size(), WorldSize.Value.LARGE, "the next launch keeps the world size")
+	main.main_menu.classic_button.pressed.emit()
+	main.game_session.end_round(0)
+	main.start_new_round()
+	check.expect_equal(main.gameplay.model.board.size, main.game_rules.large_world, "playing again keeps the world size")
+	main.settings_service.set_world_size(WorldSize.Value.NORMAL)
+	main.reset_high_scores()
 	main.free()
 
 func _wait_for_results() -> void:
@@ -288,7 +347,7 @@ func _expect_current_high_scores() -> void:
 	main.reset_high_scores()
 	check.expect_false(best_label.visible, "clearing scores removes the best score from the menu")
 	main.main_menu.scores_button.pressed.emit()
-	check.expect_equal(rows.get_child(0).text, "No scores in this mode yet", "reopening High Scores shows the cleared table")
+	check.expect_equal(rows.get_child(0).text, "No scores here yet", "reopening High Scores shows the cleared table")
 	main.free()
 
 func _expect_pause_shortcuts() -> void:

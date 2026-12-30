@@ -23,7 +23,7 @@ func _ready() -> void:
 
 func show_result(
 	final_score: int, result: SnakeGame.StepResult, mode: GameMode.Value,
-	new_best: bool, best_score: int, world_seed: int, difficulty: ObstacleDifficulty.Value
+	new_best: bool, best_score: int, round_label: String
 ) -> void:
 	title_label.text = "Board Complete" if result == SnakeGame.StepResult.FILLED_BOARD else "Game Over"
 	score_label.text = "Final Score: %d" % final_score
@@ -44,7 +44,7 @@ func show_result(
 	else:
 		personal_best_label.remove_theme_color_override("font_color")
 	var seeded := mode == GameMode.Value.OBSTACLES
-	round_details_label.text = GameMode.round_label(mode, world_seed, difficulty)
+	round_details_label.text = round_label
 	new_layout_button.visible = seeded
 	restart_button.text = "Retry Layout" if seeded else "Play Again"
 	restart_button.focus_neighbor_bottom = restart_button.get_path_to(new_layout_button if seeded else menu_button)

@@ -26,6 +26,7 @@ var reduced_motion := false
 var grid_enabled := true
 var limit_gameplay_fps := false
 var obstacle_difficulty := ObstacleDifficulty.DEFAULT
+var world_size := WorldSize.DEFAULT
 var tracked_save := TrackedSave.new()
 
 var _cue_volume_percent: Dictionary[AudioService.Cue, float] = {}
@@ -95,6 +96,7 @@ func _read_config(path: String) -> bool:
 	obstacle_difficulty = ObstacleDifficulty.from_key(
 		str(config.get_value("gameplay", "obstacle_difficulty", ""))
 	)
+	world_size = WorldSize.from_key(str(config.get_value("gameplay", "world_size", "")))
 	return true
 
 func save_settings() -> void:
@@ -109,6 +111,7 @@ func save_settings() -> void:
 	config.set_value("display", "limit_gameplay_fps", limit_gameplay_fps)
 	config.set_value("accessibility", "reduced_motion", reduced_motion)
 	config.set_value("gameplay", "obstacle_difficulty", ObstacleDifficulty.key(obstacle_difficulty))
+	config.set_value("gameplay", "world_size", WorldSize.key(world_size))
 	tracked_save.write(settings_path, config.encode_to_text().to_utf8_buffer())
 
 func toggle_mute() -> bool:
@@ -166,6 +169,12 @@ func set_obstacle_difficulty(difficulty: ObstacleDifficulty.Value) -> void:
 	obstacle_difficulty = difficulty
 	_commit_change()
 
+func set_world_size(value: WorldSize.Value) -> void:
+	if value == world_size:
+		return
+	world_size = value
+	_commit_change()
+
 func reset_settings() -> void:
 	_reset_values()
 	_apply_window_mode()
@@ -180,6 +189,7 @@ func _reset_values() -> void:
 	grid_enabled = true
 	limit_gameplay_fps = false
 	obstacle_difficulty = ObstacleDifficulty.DEFAULT
+	world_size = WorldSize.DEFAULT
 
 func _commit_change() -> void:
 	_apply_settings()

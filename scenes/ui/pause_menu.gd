@@ -15,12 +15,10 @@ func _ready() -> void:
 	options_button.pressed.connect(options_requested.emit)
 	menu_button.pressed.connect(menu_requested.emit)
 
-## The seed stays out of the HUD, so a player can look it up here.
-func show_round(
-	mode: GameMode.Value, world_seed: int, difficulty: ObstacleDifficulty.Value
-) -> void:
-	round_details_label.text = GameMode.round_label(mode, world_seed, difficulty)
-	round_details_label.visible = mode == GameMode.Value.OBSTACLES
+## The seed and world size stay out of the HUD, so a player can look them up here.
+func show_round(mode: GameMode.Value, round_label: String) -> void:
+	round_details_label.text = round_label
+	round_details_label.visible = round_label != GameMode.display_name(mode)
 
 func get_buttons() -> Array[Button]:
 	return [resume_button, options_button, menu_button]

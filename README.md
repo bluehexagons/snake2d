@@ -11,6 +11,12 @@ The snake waits for your first direction before it moves.
 - **Pitfall** adds a pit every third meal when there’s room.
 - **Obstacles** builds a new wall layout each time. After a round you can retry the same layout or try a new one.
 
+**World size** on the main menu applies to every mode. The game remembers it:
+
+- **Small** is 15 by 12 cells, for shorter and tighter rounds.
+- **Normal** is 23 by 18 cells.
+- **Large** is 33 by 26 cells, with room for a much longer snake.
+
 Open **Difficulty and layout** under Obstacles to change the walls. The game
 remembers the difficulty you pick:
 
@@ -19,12 +25,15 @@ remembers the difficulty you pick:
 - **Hard** fills more of the board, with steps, pockets and long winding walls.
 - **Expert** builds rooms and halls joined by doorways.
 
-**Shuffle** through the previews, or type a seed from a friend. You get the same
-layout when both the difficulty and the seed match. The pause and results screens
-show both.
+Walls and the space between them follow the world size, so each difficulty stays
+about as hard for its world.
 
-The game saves your top 100 scores for each mode and each Obstacles difficulty,
-including rounds you end early or leave by closing the game. The main menu shows the best one, and **High Scores** lists them all. With a keyboard or controller, focus the list and press Up or Down to scroll.
+**Shuffle** through the previews, or type a seed from a friend. You get the same
+layout when the world size, the difficulty and the seed all match. The pause and
+results screens show them.
+
+The game saves your top 100 scores for each mode, Obstacles difficulty and world
+size, including rounds you end early or leave by closing the game. The main menu shows the best one, and **High Scores** lists them all. With a keyboard or controller, focus the list and press Up or Down to scroll.
 
 ## Controls
 

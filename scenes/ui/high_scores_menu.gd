@@ -10,14 +10,18 @@ const SCROLL_BAR_GAP := 12
 @onready var back_button: Button = %BackButton
 @onready var scroll_container: ScrollContainer = %ScrollContainer
 @onready var mode_selector: OptionButton = %ModeSelector
+@onready var world_size_selector: WorldSizeSelector = %WorldSizeSelector
 
 var _score_tables: Dictionary = {}
 
 func _ready() -> void:
 	back_button.pressed.connect(_on_back_pressed)
-	for table in ScoreTable.keys():
-		mode_selector.add_item(ScoreTable.NAMES[table])
-	mode_selector.item_selected.connect(_on_mode_selected)
+	for list in ScoreTable.LISTS:
+		mode_selector.add_item(ScoreTable.LISTS[list])
+	mode_selector.item_selected.connect(func(_index: int) -> void: _show_selected_scores())
+	world_size_selector.world_size_chosen.connect(
+		func(_world_size: WorldSize.Value) -> void: _show_selected_scores()
+	)
 	scroll_container.gui_input.connect(_on_score_list_input)
 	scroll_container.get_v_scroll_bar().visibility_changed.connect(_update_scroll_bar_gap)
 
@@ -37,12 +41,10 @@ func _on_score_list_input(event: InputEvent) -> void:
 	if scroll_container.scroll_vertical != previous or event.is_echo():
 		scroll_container.accept_event()
 
-func update_scores(score_tables: Dictionary, selected_table: String) -> void:
+func update_scores(score_tables: Dictionary, list: String, world_size: WorldSize.Value) -> void:
 	_score_tables = score_tables.duplicate(true)
-	mode_selector.select(ScoreTable.keys().find(selected_table))
-	_show_selected_scores()
-
-func _on_mode_selected(_index: int) -> void:
+	mode_selector.select(ScoreTable.LISTS.keys().find(list))
+	world_size_selector.show_world_size(world_size)
 	_show_selected_scores()
 
 func _show_selected_scores() -> void:
@@ -52,10 +54,13 @@ func _show_selected_scores() -> void:
 		child.queue_free()
 
 	var scores: Array[int] = []
-	scores.assign(_score_tables.get(ScoreTable.keys()[mode_selector.selected], []))
+	var list: String = ScoreTable.LISTS.keys()[mode_selector.selected]
+	scores.assign(_score_tables.get(
+		ScoreTable.sized_key(list, world_size_selector.get_world_size()), []
+	))
 	if scores.is_empty():
 		var empty_label := Label.new()
-		empty_label.text = "No scores in this mode yet"
+		empty_label.text = "No scores here yet"
 		empty_label.theme_type_variation = &"HintLabel"
 		empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -81,7 +86,7 @@ func _on_back_pressed() -> void:
 	high_scores_closed.emit()
 
 func get_buttons() -> Array[Button]:
-	return [mode_selector, back_button]
+	return [mode_selector, world_size_selector, back_button]
 
 func get_default_focus() -> Button:
 	return back_button

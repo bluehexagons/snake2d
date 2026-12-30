@@ -1,16 +1,18 @@
 class_name LayoutMenu
 extends ScrollContainer
 
-## Sets the difficulty and previews the walls a seed builds before an Obstacles round.
+## Sets the world size and difficulty, and previews the walls a seed builds before
+## an Obstacles round.
 
 signal play_requested(world_seed: int)
 signal difficulty_chosen(difficulty: ObstacleDifficulty.Value)
 signal layouts_closed
 
-const SHARE_HINT := "The same difficulty and seed always build the same walls."
+const SHARE_HINT := "These three choices always build the same walls."
 const DIGIT_HINT := "Up and down change the digit. Left and right move."
 
 @onready var preview: BoardPreview = %Preview
+@onready var world_size_selector: WorldSizeSelector = %WorldSizeSelector
 @onready var difficulty_selector: OptionButton = %DifficultySelector
 @onready var seed_input: LineEdit = %SeedInput
 @onready var shuffle_button: Button = %ShuffleButton
@@ -31,6 +33,7 @@ func _ready() -> void:
 		difficulty_selector.add_item(ObstacleDifficulty.display_name(value), value)
 	difficulty_selector.item_selected.connect(_on_difficulty_selected)
 	show_difficulty(difficulty)
+	world_size_selector.world_size_chosen.connect(func(_size: WorldSize.Value) -> void: _update_preview())
 	seed_input.text_changed.connect(_on_seed_text_changed)
 	seed_input.text_submitted.connect(func(_text: String) -> void: _play())
 	seed_input.focus_exited.connect(_on_seed_input_left)
@@ -47,6 +50,11 @@ func show_difficulty(value: ObstacleDifficulty.Value) -> void:
 	difficulty_selector.select(difficulty_selector.get_item_index(value))
 	if value != difficulty:
 		difficulty = value
+		_update_preview()
+
+func show_world_size(world_size: WorldSize.Value) -> void:
+	if world_size != world_size_selector.get_world_size():
+		world_size_selector.show_world_size(world_size)
 		_update_preview()
 
 func _on_difficulty_selected(_index: int) -> void:
@@ -78,11 +86,12 @@ func _on_seed_input_left() -> void:
 func _update_preview() -> void:
 	if _rules == null:
 		return
+	var rules := _rules.for_world(world_size_selector.get_world_size())
 	var walls: Array[Vector2i] = []
 	walls.assign(ObstaclePatternGenerator.generate(
-		_rules.board_size_cells(), _rules.spawn_cell(), world_seed, difficulty
+		rules.board_size_cells(), rules.spawn_cell(), world_seed, difficulty
 	).cells)
-	preview.show_walls(_rules.board_size_cells(), _rules.spawn_cell(), walls)
+	preview.show_walls(rules.board_size_cells(), rules.spawn_cell(), walls)
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey:
@@ -155,7 +164,7 @@ func _stop_changing_digits() -> void:
 	hint_label.text = SHARE_HINT
 
 func get_buttons() -> Array[Button]:
-	return [difficulty_selector, shuffle_button, play_button, back_button]
+	return [world_size_selector, difficulty_selector, shuffle_button, play_button, back_button]
 
 func get_default_focus() -> Button:
 	return play_button

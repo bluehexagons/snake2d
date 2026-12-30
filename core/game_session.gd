@@ -22,6 +22,7 @@ var high_scores_by_mode: Dictionary = {}
 var current_mode: GameMode.Value = GameMode.Value.CLASSIC
 var current_world_seed := 0
 var current_difficulty := ObstacleDifficulty.DEFAULT
+var current_world_size := WorldSize.DEFAULT
 ## Browsers stop a hidden page before a save made at that moment reaches storage,
 ## and can then close it. Saving after each meal keeps the score either way.
 var saves_every_meal := OS.has_feature("web") and OS.is_userfs_persistent()
@@ -49,7 +50,8 @@ func configure(gameplay: Gameplay, high_score_store: HighScoreStore) -> void:
 func start_new_round(
 	mode: GameMode.Value = GameMode.Value.CLASSIC,
 	world_seed: int = 0,
-	difficulty := ObstacleDifficulty.DEFAULT
+	difficulty := ObstacleDifficulty.DEFAULT,
+	world_size := WorldSize.DEFAULT
 ) -> void:
 	if is_round_active():
 		return
@@ -59,12 +61,13 @@ func start_new_round(
 	current_mode = mode
 	current_world_seed = world_seed
 	current_difficulty = difficulty
+	current_world_size = world_size
 	# Gameplay can report an immediately completed round while it starts. Set
 	# behavior first, but publish PLAYING only once its model and views exist.
 	var previous_state := state
 	state = State.PLAYING
 	_apply_tree_pause()
-	_gameplay.start_game(current_mode, current_world_seed, current_difficulty)
+	_gameplay.start_game(current_mode, current_world_seed, current_difficulty, current_world_size)
 	if state == State.PLAYING:
 		state_changed.emit(previous_state, state)
 
@@ -131,9 +134,11 @@ func get_current_score() -> int:
 	return current_score
 
 func get_high_scores(
-	mode: GameMode.Value = current_mode, difficulty := current_difficulty
+	mode: GameMode.Value = current_mode,
+	difficulty := current_difficulty,
+	world_size := current_world_size
 ) -> Array[int]:
-	var scores = high_scores_by_mode.get(ScoreTable.key(mode, difficulty), [])
+	var scores = high_scores_by_mode.get(ScoreTable.key(mode, difficulty, world_size), [])
 	var copy: Array[int] = []
 	copy.assign(scores)
 	return copy
@@ -148,6 +153,12 @@ func get_all_high_scores() -> Dictionary:
 	for table in ScoreTable.keys():
 		copy[table] = high_scores_by_mode.get(table, []).duplicate()
 	return copy
+
+## Names the round for the pause and results screens.
+func get_round_label() -> String:
+	return GameMode.round_label(
+		current_mode, current_world_seed, current_difficulty, current_world_size
+	)
 
 func get_state_name() -> String:
 	return State.keys()[state]
@@ -166,7 +177,7 @@ func _record_score() -> void:
 	new_personal_best = current_score > get_best_score()
 	var high_scores := _high_scores_with_current()
 	if high_scores != get_high_scores():
-		high_scores_by_mode[ScoreTable.key(current_mode, current_difficulty)] = high_scores
+		high_scores_by_mode[_current_table()] = high_scores
 		_high_score_store.save_high_scores_by_mode(high_scores_by_mode)
 
 ## Keeps the score if the game never gets to end the round, such as when a phone
@@ -176,8 +187,11 @@ func _save_score_so_far() -> void:
 	var high_scores := _high_scores_with_current()
 	if high_scores != get_high_scores():
 		var tables := high_scores_by_mode.duplicate()
-		tables[ScoreTable.key(current_mode, current_difficulty)] = high_scores
+		tables[_current_table()] = high_scores
 		_high_score_store.save_high_scores_by_mode(tables)
+
+func _current_table() -> String:
+	return ScoreTable.key(current_mode, current_difficulty, current_world_size)
 
 func _high_scores_with_current() -> Array[int]:
 	var high_scores := get_high_scores()

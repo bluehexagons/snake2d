@@ -65,7 +65,6 @@ func _ready() -> void:
 	set_process_mode(Node.PROCESS_MODE_ALWAYS)
 
 	assert(game_rules != null, "Main requires a GameRules resource.")
-	_game_size_pixels = game_rules.board_size_pixels()
 	# The project name also names the save folder, so it stays as it is.
 	get_window().title = WINDOW_TITLE
 
@@ -77,7 +76,7 @@ func _ready() -> void:
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	gameplay.configure(game_rules, audio_service)
 	gameplay.first_direction_accepted.connect(_on_first_direction_accepted)
-	gameplay_grid.configure(game_rules)
+	gameplay.board_prepared.connect(_frame_board)
 	main_menu.set_pitfall_cadence(game_rules.foods_per_pit)
 	game_session.high_scores_updated.connect(_on_high_scores_updated)
 	layout_menu.configure(game_rules)
@@ -88,14 +87,14 @@ func _ready() -> void:
 	settings_service.configure(audio_service, ui_state_manager, gameplay_grid)
 	options_menu.set_settings_service(settings_service)
 	save_notice.configure(high_score_store.tracked_save, settings_service.tracked_save)
-	camera_node.configure(game_rules, gameplay)
+	_frame_board(game_rules)
 	ui_layer.gameplay_inset_changed.connect(camera_node.set_top_inset)
 	camera_node.set_top_inset(ui_layer.gameplay_top_inset())
 	settings_service.settings_changed.connect(_update_camera_motion)
 	settings_service.settings_changed.connect(_update_render_policy)
-	settings_service.settings_changed.connect(_update_difficulty)
+	settings_service.settings_changed.connect(_update_round_choices)
 	_update_camera_motion()
-	_update_difficulty()
+	_update_round_choices()
 
 	ui_state_manager.state_changed.connect(_on_ui_state_changed)
 
@@ -117,9 +116,11 @@ func _ready() -> void:
 
 	main_menu.start_requested.connect(_on_mode_chosen)
 	main_menu.layouts_requested.connect(_on_layouts_pressed)
+	main_menu.world_size_selector.world_size_chosen.connect(settings_service.set_world_size)
 	layout_menu.play_requested.connect(_on_layout_chosen)
 	layout_menu.layouts_closed.connect(_close_submenu)
 	layout_menu.difficulty_chosen.connect(settings_service.set_obstacle_difficulty)
+	layout_menu.world_size_selector.world_size_chosen.connect(settings_service.set_world_size)
 	main_menu.scores_requested.connect(_on_scores_pressed)
 	main_menu.options_requested.connect(_on_options_pressed)
 	main_menu.credits_requested.connect(_on_credits_pressed)
@@ -229,6 +230,12 @@ func _update_cursor_visibility() -> void:
 	var active_gameplay: bool = ui_state_manager.current_state == UIStateManager.UIState.GAMEPLAY
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if (not active_gameplay or using_mouse) else Input.MOUSE_MODE_HIDDEN
 
+func _frame_board(rules: GameRules) -> void:
+	_game_size_pixels = rules.board_size_pixels()
+	gameplay_grid.configure(rules)
+	camera_node.configure(rules, gameplay)
+	_update_game_area()
+
 func _update_game_area() -> void:
 	var window_size := get_viewport_rect().size
 	var game_size := Vector2(_game_size_pixels)
@@ -244,16 +251,18 @@ func _on_mode_chosen(mode: GameMode.Value) -> void:
 	if mode == GameMode.Value.OBSTACLES:
 		_on_layout_chosen(WorldSeed.roll(game_session.current_world_seed))
 	else:
-		game_session.start_new_round(mode)
+		game_session.start_new_round(mode, 0, ObstacleDifficulty.DEFAULT, settings_service.world_size)
 
 func _on_layout_chosen(world_seed: int) -> void:
-	_start_obstacles(world_seed, settings_service.obstacle_difficulty)
+	_start_obstacles(world_seed, settings_service.obstacle_difficulty, settings_service.world_size)
 
-func _start_obstacles(world_seed: int, difficulty: ObstacleDifficulty.Value) -> void:
+func _start_obstacles(
+	world_seed: int, difficulty: ObstacleDifficulty.Value, world_size: WorldSize.Value
+) -> void:
 	# The layout screen opens on the last layout played.
 	layout_menu.show_seed(world_seed)
 	ui_state_manager.register_focus_target(UIStateManager.UIState.MAIN_MENU, main_menu.obstacles_button)
-	game_session.start_new_round(GameMode.Value.OBSTACLES, world_seed, difficulty)
+	game_session.start_new_round(GameMode.Value.OBSTACLES, world_seed, difficulty, world_size)
 
 func _on_first_direction_accepted() -> void:
 	controls_tutorial.hide()
@@ -295,11 +304,7 @@ func _on_session_state_changed(old_state: GameSession.State, new_state: GameSess
 				camera_node.reset_camera()
 			ui_state_manager.change_state(UIStateManager.UIState.GAMEPLAY)
 		GameSession.State.PAUSED:
-			pause_menu.show_round(
-				game_session.current_mode,
-				game_session.current_world_seed,
-				game_session.current_difficulty
-			)
+			pause_menu.show_round(game_session.current_mode, game_session.get_round_label())
 			ui_state_manager.change_state(UIStateManager.UIState.PAUSED)
 		GameSession.State.GAME_OVER:
 			game_over_panel.show_result(
@@ -308,8 +313,7 @@ func _on_session_state_changed(old_state: GameSession.State, new_state: GameSess
 				game_session.current_mode,
 				game_session.new_personal_best,
 				game_session.get_best_score(),
-				game_session.current_world_seed,
-				game_session.current_difficulty
+				game_session.get_round_label()
 			)
 			if ui_state_manager.current_state == UIStateManager.UIState.GAMEPLAY:
 				_results_delay = create_tween()
@@ -366,7 +370,8 @@ func start_new_round() -> void:
 	game_session.start_new_round(
 		game_session.current_mode,
 		game_session.current_world_seed,
-		game_session.current_difficulty
+		game_session.current_difficulty,
+		game_session.current_world_size
 	)
 
 func get_current_ui_state() -> UIStateManager.UIState:
@@ -387,21 +392,23 @@ func _get_all_buttons() -> Array[Button]:
 func _update_camera_motion() -> void:
 	camera_node.set_reduced_motion(settings_service.reduced_motion)
 
-func _update_difficulty() -> void:
-	var difficulty := settings_service.obstacle_difficulty
-	main_menu.set_obstacle_difficulty(difficulty)
-	layout_menu.show_difficulty(difficulty)
+## Shows the saved world size and difficulty wherever the player can change them.
+func _update_round_choices() -> void:
+	main_menu.set_obstacle_difficulty(settings_service.obstacle_difficulty)
+	main_menu.world_size_selector.show_world_size(settings_service.world_size)
+	layout_menu.show_difficulty(settings_service.obstacle_difficulty)
+	layout_menu.show_world_size(settings_service.world_size)
 	_update_best_scores()
 
 func _on_high_scores_updated(_mode: GameMode.Value, _high_scores: Array[int]) -> void:
 	_update_best_scores()
 
 func _update_best_scores() -> void:
-	# The menu shows the score to beat on the difficulty the next round will use.
+	# The menu shows the score to beat with the choices the next round will use.
 	for mode in GameMode.ALL:
-		main_menu.set_best_score(
-			mode, game_session.get_high_scores(mode, settings_service.obstacle_difficulty)
-		)
+		main_menu.set_best_score(mode, game_session.get_high_scores(
+			mode, settings_service.obstacle_difficulty, settings_service.world_size
+		))
 
 func _update_menu_focus() -> void:
 	var current_state = ui_state_manager.current_state
@@ -439,7 +446,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_scores_pressed() -> void:
 	high_scores_menu.update_scores(
 		game_session.get_all_high_scores(),
-		ScoreTable.key(game_session.current_mode, game_session.current_difficulty)
+		ScoreTable.list_key(game_session.current_mode, game_session.current_difficulty),
+		settings_service.world_size
 	)
 	ui_state_manager.change_state(ui_state_manager.UIState.HIGH_SCORES)
 
@@ -476,7 +484,9 @@ func _on_restart_pressed() -> void:
 
 func _on_new_layout_pressed() -> void:
 	_start_obstacles(
-		WorldSeed.roll(game_session.current_world_seed), game_session.current_difficulty
+		WorldSeed.roll(game_session.current_world_seed),
+		game_session.current_difficulty,
+		game_session.current_world_size
 	)
 
 func _close_submenu() -> void:

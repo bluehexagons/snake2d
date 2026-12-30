@@ -9,6 +9,10 @@ extends RefCounted
 ## looks stamped or mirrored. Every finished layout has two ways out of every free
 ## cell, so a snake that fits through an opening never has only that way back.
 ##
+## The levels describe the 23 by 18 board. On other boards the amount and length of
+## walls, the space between them, and the rooms and openings follow the size. An
+## opening keeps its width, because the snake does too.
+##
 ## Use whole numbers only. Rounding can differ between devices, and a seed has to
 ## build the same walls on all of them.
 
@@ -94,6 +98,7 @@ const DIRECTIONS: Array[Vector2i] = [
 	Vector2i(-1, 0), Vector2i(-2, -1), Vector2i(-1, -1), Vector2i(-1, -2),
 	Vector2i(0, -1), Vector2i(1, -2), Vector2i(1, -1), Vector2i(2, -1),
 ]
+const MAX_WALL_PERCENT := 18
 const SPAWN_CLEARANCE := 3
 const MIN_ROOM_INSIDE := 3
 const MAX_ATTEMPTS := 36
@@ -102,7 +107,10 @@ const SPOT_TRIES := 16
 const NOWHERE := Vector2i(-1, -1)
 ## A board this large holds about as many walls as there are different shapes, so
 ## larger ones may use each outline again.
-const CELLS_PER_COPY := 600
+const CELLS_PER_COPY := 1200
+## The board the levels were tuned on.
+const TUNED_SIDE := 18
+const TUNED_AREA := 23 * 18
 
 var _size: Vector2i
 var _spawn: Vector2i
@@ -145,7 +153,7 @@ func _init(
 	_random.seed = world_seed * ObstacleDifficulty.ALL.size() + difficulty
 	_level = LEVELS[difficulty]
 	# Boards too small for the usual spacing get narrower passages.
-	_gap = clampi((mini(board_size.x, board_size.y) - 4) / 4, 1, _level.gap)
+	_gap = clampi((mini(board_size.x, board_size.y) - 4) / 4, 1, _by_side(_level.gap))
 
 func _generate() -> Dictionary:
 	_arrangement = _pick(_level.arrangements)
@@ -155,7 +163,8 @@ func _generate() -> Dictionary:
 	# Picked once, or retries would favor the direction that is easier to fit.
 	_runs_upright = _random.randi_range(0, 1) == 1
 	_direction = _pick(DIRECTIONS)
-	_lengths = _pick(_level.lengths)
+	var lengths: Vector2i = _pick(_level.lengths)
+	_lengths = Vector2i(maxi(2, _by_side(lengths.x)), maxi(4, _by_side(lengths.y)))
 	_open_area = _find_open_area()
 	var best: Dictionary[Vector2i, bool] = {}
 	var best_arrangement := _arrangement
@@ -190,7 +199,13 @@ func _generate() -> Dictionary:
 	}
 
 func _set_wall_budget(percent: int) -> void:
-	var target := _size.x * _size.y * percent / 100
+	# Walls are lines, so they grow with the side of the board and not its area. The
+	# same share of a larger board would put more walls in the way of each meal.
+	var area := _size.x * _size.y
+	var target := mini(
+		area * percent * TUNED_SIDE / (100 * mini(_size.x, _size.y)),
+		area * MAX_WALL_PERCENT / 100
+	)
 	var tolerance := maxi(1, target / 12)
 	_fewest_walls = target - tolerance
 	_most_walls = target + tolerance
@@ -217,7 +232,7 @@ func _build() -> bool:
 ## Adds loose walls until the board holds enough.
 func _fill() -> void:
 	var bar_upright := _random.randi_range(0, 1) == 1
-	for attempt in PLACEMENT_TRIES:
+	for attempt in PLACEMENT_TRIES * _by_area(1):
 		if _walls.size() >= _fewest_walls:
 			break
 		var length := mini(_in_range(_lengths), _longest_piece())
@@ -240,7 +255,7 @@ func _build_gates() -> void:
 	for place in _line_places(depth, _random.randi_range(depth / 11, depth / 8)):
 		var first := _gap + _random.randi_range(0, length / 8)
 		var last := length - 1 - _gap - _random.randi_range(0, length / 8)
-		for cell in _line_with_openings(first, last, _random.randi_range(1, 2)):
+		for cell in _line_with_openings(first, last, _random.randi_range(1, _by_side(2))):
 			_add(Vector2i(place, cell) if _runs_upright else Vector2i(cell, place))
 
 ## Bends one long wall back and forth across the board and cuts openings into it.
@@ -250,7 +265,7 @@ func _build_winding() -> void:
 	var path: Array[Vector2i] = []
 	var at := Vector2i(_gap, _random.randi_range(_gap, depth - 1 - _gap))
 	while at.x < length - _gap:
-		var run := mini(_random.randi_range(_gap + 2, _gap + 5), length - _gap - at.x)
+		var run := mini(_random.randi_range(_gap + 2, _gap + _by_side(5)), length - _gap - at.x)
 		path.append_array(_line(at, Vector2i.RIGHT, run))
 		at.x += run - 1
 		if at.x >= length - 1 - _gap:
@@ -261,26 +276,28 @@ func _build_winding() -> void:
 		var step := Vector2i(0, signi(turn - at.y))
 		path.append_array(_line(at + step, step, absi(turn - at.y)))
 		at = Vector2i(at.x + 1, turn)
-	for index in _line_with_openings(0, path.size() - 1, 2):
+	for index in _line_with_openings(0, path.size() - 1, _by_side(2)):
 		_add(Vector2i(path[index].y, path[index].x) if _runs_upright else path[index])
 
 ## Stands closed rooms of different sizes on the board.
 func _build_rooms() -> void:
 	var rooms := 0
-	if _random.randi_range(0, 2) == 0:
+	var inside := SPAWN_CLEARANCE * 2 + 1
+	if _random.randi_range(0, 2) == 0 and mini(_size.x, _size.y) >= inside * 2:
 		# Start inside a larger room.
-		var inside := SPAWN_CLEARANCE * 2 + 1
 		var room_size := Vector2i(inside + 2 + _random.randi_range(0, 2), inside + 2)
 		var room := _room_cells(room_size)
 		var origin := _spawn - room_size / 2
 		if _fits(room, origin) and _claim_outlines(room):
 			_place_at(room, origin)
 			rooms += 1
-	var wanted := _random.randi_range(1, 2)
+	var wanted := _random.randi_range(_by_area(1), maxi(2, _by_area(2)))
 	for attempt in PLACEMENT_TRIES:
 		if rooms >= wanted:
 			break
-		var room := _room_cells(Vector2i(_random.randi_range(5, 9), _random.randi_range(5, 7)))
+		var room := _room_cells(Vector2i(
+			_random.randi_range(5, _by_side(9)), _random.randi_range(5, _by_side(7))
+		))
 		if _place(_turned(room)):
 			rooms += 1
 
@@ -294,7 +311,7 @@ func _build_halls() -> void:
 	var left := -1
 	for wall: int in walls + ([size.x] as Array[int]):
 		if wall < size.x:
-			for y in _line_with_openings(0, size.y - 1, 3):
+			for y in _line_with_openings(0, size.y - 1, _by_side(3)):
 				cells.append(Vector2i(wall, y))
 		var holds_spawn := spawn.x + SPAWN_CLEARANCE > left and spawn.x - SPAWN_CLEARANCE < wall
 		var avoid := spawn.y if holds_spawn else -size.y
@@ -344,14 +361,14 @@ func _shape_cells(shape: Shape, length: int) -> Array[Vector2i]:
 			var stem := _random.randi_range(1, maxi(1, length - 2))
 			cells.append_array(_line(Vector2i(stem, 1), Vector2i.DOWN, arm - 1))
 		Shape.STEP:
-			var drop := _random.randi_range(2, 4)
+			var drop := _random.randi_range(2, _by_side(4))
 			cells.append_array(_line(Vector2i(length - 1, 1), Vector2i.DOWN, drop))
 			cells.append_array(_line(Vector2i(length, drop), Vector2i.RIGHT, arm - 1))
 		Shape.CUP:
 			var width := maxi(length, _gap + 2)
 			cells = _line(Vector2i.ZERO, Vector2i.RIGHT, width)
-			cells.append_array(_line(Vector2i.DOWN, Vector2i.DOWN, mini(arm, 4) - 1))
-			cells.append_array(_line(Vector2i(width - 1, 1), Vector2i.DOWN, _random.randi_range(1, 4)))
+			cells.append_array(_line(Vector2i.DOWN, Vector2i.DOWN, mini(arm, _by_side(4)) - 1))
+			cells.append_array(_line(Vector2i(width - 1, 1), Vector2i.DOWN, _random.randi_range(1, _by_side(4))))
 	return cells
 
 ## A closed ring with doorways in two sides, or three when it is large.
@@ -598,6 +615,14 @@ func _pick(options: Array) -> Variant:
 
 func _in_range(limits: Vector2i) -> int:
 	return _random.randi_range(limits.x, limits.y)
+
+## Scales a length, or a number of things along one wall, to this board.
+func _by_side(tuned: int) -> int:
+	return maxi(1, (tuned * mini(_size.x, _size.y) + TUNED_SIDE / 2) / TUNED_SIDE)
+
+## Scales a number of things spread over the whole board.
+func _by_area(tuned: int) -> int:
+	return maxi(1, (tuned * _size.x * _size.y + TUNED_AREA / 2) / TUNED_AREA)
 
 func _longest_piece() -> int:
 	return maxi(2, mini(_size.x, _size.y) / 2 - 1)

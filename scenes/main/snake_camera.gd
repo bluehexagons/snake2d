@@ -2,6 +2,10 @@ class_name SnakeCamera
 extends Camera2D
 
 const EDGE_MARGIN := Vector2(12.0, 12.0)
+## A board that would shrink below this follows the snake instead of fitting.
+const MIN_FIT_ZOOM := 0.5
+## Enough for a Small world to fill the width of a phone.
+const MAX_FIT_ZOOM := 1.75
 
 var target := Vector2.ZERO
 var gameplay: Gameplay
@@ -23,10 +27,9 @@ func fit_to_viewport() -> void:
 	var top_inset := minf(_top_inset, viewport_size.y / 3.0)
 	var play_space := viewport_size - Vector2(0, top_inset)
 	var board_size := _board_center * 2.0
-	zoom = Vector2.ONE
-	if _reduced_motion or (board_size.x <= viewport_size.x and board_size.y <= viewport_size.y):
-		var fit := (play_space - EDGE_MARGIN * 2.0) / board_size
-		zoom = Vector2.ONE * clampf(minf(fit.x, fit.y), 0.01, 1.0)
+	var fit := (play_space - EDGE_MARGIN * 2.0) / board_size
+	var fit_zoom := clampf(minf(fit.x, fit.y), 0.01, MAX_FIT_ZOOM)
+	zoom = Vector2.ONE * (fit_zoom if _reduced_motion or fit_zoom >= MIN_FIT_ZOOM else 1.0)
 	# Move the board center to the middle of the space remaining below the HUD.
 	offset = Vector2(0, -top_inset / (2.0 * zoom.y))
 	if _reduced_motion:

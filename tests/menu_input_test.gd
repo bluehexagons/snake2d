@@ -78,6 +78,22 @@ func _expect_seed_entry() -> void:
 	check.expect_equal(chosen, [ObstacleDifficulty.Value.HARD] as Array[ObstacleDifficulty.Value], "picking a difficulty reports it once")
 	check.expect_equal(menu.world_seed, 48213, "changing the difficulty keeps the seed")
 	check.expect_true(menu.preview.wall_cells != walls_before, "the preview follows the difficulty")
+	var sizes: Array[WorldSize.Value] = []
+	menu.world_size_selector.world_size_chosen.connect(func(world_size: WorldSize.Value) -> void: sizes.append(world_size))
+	for world_size in [WorldSize.Value.SMALL, WorldSize.Value.LARGE]:
+		var item := menu.world_size_selector.get_item_index(world_size)
+		menu.world_size_selector.select(item)
+		menu.world_size_selector.item_selected.emit(item)
+		var rules := GameRules.new().for_world(world_size)
+		check.expect_equal(menu.preview.board_size, rules.board_size_cells(), "the preview shows the chosen world")
+		check.expect_equal(menu.preview.wall_cells, ObstaclePatternGenerator.generate(
+			rules.board_size_cells(), rules.spawn_cell(), 48213, ObstacleDifficulty.Value.HARD
+		).cells, "the preview builds the walls of the round it starts")
+	check.expect_equal(sizes, [WorldSize.Value.SMALL, WorldSize.Value.LARGE] as Array[WorldSize.Value], "picking a world size reports it once")
+	check.expect_equal(menu.world_seed, 48213, "changing the world size keeps the seed")
+	menu.show_world_size(WorldSize.Value.NORMAL)
+	check.expect_equal(menu.preview.board_size, GameRules.new().board_size_cells(), "a size saved elsewhere reaches the preview")
+	check.expect_equal(sizes.size(), 2, "showing the saved size does not choose it again")
 	_expect_controller_seed_entry(menu)
 	menu.free()
 	await process_frame
@@ -123,7 +139,10 @@ func _expect_score_mode_starts_at_top() -> void:
 	for index in 100:
 		classic.append(1000 - index)
 		pitfall.append(2000 - index)
-	scores.update_scores({"classic": classic, "pitfall": pitfall}, "classic")
+	var small: Array[int] = [500, 400]
+	scores.update_scores(
+		{"classic": classic, "pitfall": pitfall, "pitfall_small": small}, "classic", WorldSize.Value.NORMAL
+	)
 	for frame in 5:
 		await process_frame
 	scores.scroll_container.scroll_vertical = 500
@@ -152,7 +171,7 @@ func _expect_score_mode_starts_at_top() -> void:
 	Input.action_release(&"ui_down")
 	check.expect_equal(scores.scroll_container.scroll_vertical, position, "mode picker input leaves the background table alone")
 	scores.mode_selector.get_popup().hide()
-	var pitfall_item := ScoreTable.keys().find("pitfall")
+	var pitfall_item := ScoreTable.LISTS.keys().find("pitfall")
 	scores.mode_selector.select(pitfall_item)
 	scores.mode_selector.item_selected.emit(pitfall_item)
 	check.expect_equal(scores.scores_list.get_child_count(), 100, "switching modes replaces rows immediately")
@@ -166,7 +185,22 @@ func _expect_score_mode_starts_at_top() -> void:
 	root.push_input(repeated_up, true)
 	check.expect_equal(root.gui_get_focus_owner(), scores.scroll_container, "a held key stops at the list boundary")
 	_key(KEY_UP)
-	check.expect_equal(root.gui_get_focus_owner(), scores.mode_selector, "a new press at the top moves focus to the mode picker")
+	check.expect_equal(root.gui_get_focus_owner(), scores.world_size_selector, "a new press at the top moves focus to the world size")
+	_key(KEY_UP)
+	check.expect_equal(root.gui_get_focus_owner(), scores.mode_selector, "the mode picker sits above the world size")
+	_key(KEY_DOWN)
+	check.expect_equal(root.gui_get_focus_owner(), scores.world_size_selector, "Down returns to the world size")
+	_key(KEY_DOWN)
+	check.expect_equal(root.gui_get_focus_owner(), scores.scroll_container, "Down again reaches the score list")
+	var small_item := scores.world_size_selector.get_item_index(WorldSize.Value.SMALL)
+	scores.world_size_selector.select(small_item)
+	scores.world_size_selector.item_selected.emit(small_item)
+	check.expect_equal(scores.scores_list.get_child_count(), 2, "a world size shows its own scores")
+	check.expect_equal(scores.scores_list.get_child(0).get_node("Score").text, "500", "the mode stays when the size changes")
+	var large_item := scores.world_size_selector.get_item_index(WorldSize.Value.LARGE)
+	scores.world_size_selector.select(large_item)
+	scores.world_size_selector.item_selected.emit(large_item)
+	check.expect_equal((scores.scores_list.get_child(0) as Label).text, "No scores here yet", "an unplayed size says so")
 	scores.free()
 
 func _expect_volume_preview() -> void:

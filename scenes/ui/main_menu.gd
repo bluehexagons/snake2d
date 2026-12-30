@@ -12,6 +12,7 @@ signal quit_requested
 @onready var pitfall_button: ModeButton = %PitfallButton
 @onready var obstacles_button: ModeButton = %ObstaclesButton
 @onready var layouts_button: Button = %LayoutsButton
+@onready var world_size_selector: WorldSizeSelector = %WorldSizeSelector
 @onready var scores_button: Button = %ScoresButton
 @onready var options_button: Button = %OptionsButton
 @onready var credits_button: Button = %CreditsButton
@@ -56,13 +57,21 @@ func get_mode_button(mode: GameMode.Value) -> ModeButton:
 
 func _arrange_secondary_actions() -> void:
 	# Browsers have no Quit button, so Credits fills its row there.
+	var stacked := _menu_layout.vertical
 	for row: BoxContainer in _secondary_actions.get_children():
-		row.vertical = not _menu_layout.vertical
+		row.vertical = not stacked
+	# The size picker is narrower than its row, so the nearest control to it, or to
+	# the buttons below, is not always the one beside it.
+	var beside_picker: Control = world_size_selector if stacked else classic_button
+	world_size_selector.focus_neighbor_left = world_size_selector.get_path_to(beside_picker)
+	world_size_selector.focus_neighbor_bottom = world_size_selector.get_path_to(scores_button)
+	scores_button.focus_neighbor_right = scores_button.get_path_to(options_button if stacked else scores_button)
+	options_button.focus_neighbor_left = options_button.get_path_to(scores_button if stacked else pitfall_button)
 
 func get_buttons() -> Array[Button]:
 	return [
 		classic_button, pitfall_button, obstacles_button, layouts_button,
-		scores_button, options_button, credits_button, quit_button,
+		world_size_selector, scores_button, options_button, credits_button, quit_button,
 	]
 
 func get_default_focus() -> Button:

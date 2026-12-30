@@ -21,6 +21,7 @@ Open `resources/game_rules.tres` and its `GameRules` script.
 - Change `initial_tick_seconds`, board dimensions, or camera weights in the Inspector.
 - Compare `game_rules_slow.tres` and `game_rules_fast.tres`, then assign either preset to `Main`.
 - Follow the resource from `Main` into `Gameplay` and `SnakeCamera`.
+- See how `for_world()` gives a round its board. Change `small_world` and play a Small world.
 
 This demonstrates data-driven configuration without global constants or a custom configuration framework.
 
@@ -118,6 +119,10 @@ Use the debugger's Signals view to inspect connections at runtime. The options v
 Read `scenes/main/snake_camera.gd`.
 
 The camera combines look-ahead, board-center pull, food attraction, and weighted snake center. The weights come from `GameRules`, making the behavior easy to tune in the Inspector.
+
+`fit_to_viewport()` decides how much of that movement you see. It zooms until the
+whole board fits and limits panning to the space left over. Compare a Small and a
+Large world in a wide window.
 
 ## 10. Procedural audio and buses
 

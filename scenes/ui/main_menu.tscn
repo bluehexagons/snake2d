@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://dv3n7t8mxk2p5" path="res://scenes/ui/main_menu.gd" id="2_mainmenu"]
 [ext_resource type="PackedScene" path="res://scenes/ui/mode_button.tscn" id="3_mode_button"]
 [ext_resource type="Script" path="res://scenes/ui/responsive_menu_layout.gd" id="99_menu_layout"]
+[ext_resource type="Script" path="res://scenes/ui/world_size_selector.gd" id="98_world_size"]
 
 [node name="MainMenu" type="ScrollContainer" unique_id=747250186]
 process_mode = 2
@@ -96,6 +97,23 @@ layout_mode = 2
 theme_type_variation = &"QuietButton"
 text = "Difficulty and layout"
 alignment = 0
+
+[node name="WorldSizeRow" type="HBoxContainer" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="WorldSizeLabel" type="Label" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions/WorldSizeRow"]
+layout_mode = 2
+text = "World size"
+
+[node name="WorldSizeSelector" type="OptionButton" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions/WorldSizeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+accessibility_name = "World size"
+action_mode = 1
+script = ExtResource("98_world_size")
 
 [node name="SecondaryActions" type="VBoxContainer" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions"]
 unique_name_in_owner = true

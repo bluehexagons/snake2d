@@ -9,6 +9,7 @@ Headless tests verify rules and scene behavior, but cannot establish real-device
 | Controller | Navigate all menus, start each mode, change a layout seed digit by digit, adjust volume, cancel and accept reset dialogs | Focus stays in the active panel; sliders and seed input remain usable |
 | Controller in another window | Pause by switching to another window, then press Start, B and the D-pad there | The round stays paused and the menu selection does not move |
 | Controller at rest | Move the mouse during a round with a controller connected and untouched | Neutral/deadzone/unmapped axes do not hide the mouse cursor; mapped stick movement still switches to controller input |
+| World size | Pick each world size on the main menu and play every mode in it. Change the size on the layout screen, use New Layout, then reopen the game | The whole board stays in view at each size. The main menu and layout screen agree, New Layout keeps the size, and so does reopening the game. Each size has its own list in High Scores. |
 | Obstacles difficulty | Open Difficulty and layout, pick each difficulty and shuffle a few times. Play one, use New Layout, then reopen the game | The walls get denser from Easy to Expert, Easy walls have no corners and only Expert builds rooms. New Layout keeps the difficulty, and so does reopening the game. Each difficulty has its own list in High Scores. |
 | Layout seeds | Open Difficulty and layout, shuffle, type a seed, paste text such as "Seed 48213", and paste an oversized number | The preview follows each change. Only digits stay, up to nine, and Play starts the previewed walls. |
 | Web touch seed entry | On a phone, open Difficulty and layout, tap the Seed field, replace the seed, dismiss the keyboard and play | The numeric keyboard opens and the round builds the previewed walls. The pause menu shows the seed. |
@@ -28,7 +29,7 @@ Headless tests verify rules and scene behavior, but cannot establish real-device
 | 30 FPS Limit | Enable in desktop Options, play a round, pause and resume, then restart the app | Moving play uses up to 30 FPS with the same grid speed, menus and pause use the normal idle policy, and the setting survives restart. Web Options omits the setting. |
 | Audio | Play at starting and maximum speed, eat, lose, pause and navigate menus quickly. Adjust Effects Volume again during the food preview, then mute and unmute. | Food and collision cues stay distinct. Fast movement and menu focus stay quiet. Active cues end without a click or sudden cut. New cues use the selected volume, and mute prevents new playback while active cues finish. |
 | Audio categories | Adjust each sound slider. Set Movement to 0%, reopen the game, then play a round and navigate menus. | The sliders preview their own cues. Only the movement taps are silent after reopening. Reset Settings restores every category to 100%. |
-| Save/reload | Change settings and earn scores in all modes; restart the application | Settings persist and scores remain separated by mode and Obstacles difficulty |
+| Save/reload | Change settings and earn scores in all modes; restart the application | Settings persist and scores remain separated by mode, Obstacles difficulty and world size |
 | Blocked saves | Open the Web build with site data blocked, then finish a scoring round and change a setting. On desktop, make the save folder read-only first. | Results and Options show one line saying what will be lost. Rounds and first launches show nothing. |
 
 Use a temporary OS account or back up saves before manually testing reset actions. Automated persistence and smoke tests already use disposable paths.
@@ -500,3 +501,37 @@ compare layouts with each other and do not predict a person's score.
   from the published 1.3.15 build appeared after updating to this one.
 - Still unverified: how the four difficulties feel to people, and choosing one
   on a real phone or with a physical controller.
+
+## World sizes — 2026-12-30
+
+Godot 4.8 stable on Debian 13, with the changes accompanying this record. The
+scripted player from the previous record played each combination. Average meals
+per round:
+
+| Walls | Small, 15×12 | Normal, 23×18 | Large, 33×26 |
+| --- | --- | --- | --- |
+| None (Classic) | 24.0 | 37.8 | 55.1 |
+| Pitfall | 9.5 | 11.8 | 13.5 |
+| Easy | 20.0 | 30.2 | 44.7 |
+| Normal | 16.1 | 25.8 | 35.4 |
+| Hard | 13.5 | 21.9 | 29.1 |
+| Expert | 11.7 | 15.2 | 22.5 |
+
+- Compared with an open board of the same size, the player kept 80% to 83% of its
+  meals on Easy, 64% to 68% on Normal, 53% to 58% on Hard and 40% to 49% on Expert.
+  With the same share of wall at every size, Hard ranged from 47% to 68%.
+- Large halls vary the most between seeds, by 6.3 meals (standard deviation) over
+  24 layouts. Large rooms vary by 1.3.
+- 150 seeds for each size and difficulty built at least 149 different boards, and
+  none repeats a wall. Generating one took 4 to 13 ms on average and 64 ms at most.
+- All source suites, the composed-scene smoke, the Bash tooling tests and the
+  packaged Web check passed. The Web check now also plays a Large world.
+- The layout test found the whole board in view at each size in nine windows and
+  three pixel densities. Captures of the menus, pickers and rounds were reviewed.
+  On a 390×844 screen a cell is 25 pixels wide in a Small world, 16 in a Normal one
+  and 11 in a Large one.
+- In Chrome emulating that phone, tapping chose Large for a Classic round and Small
+  for the previewed Obstacles layout, and Small was still chosen after a reload. A
+  Classic score from the published 1.3.15 build appeared under Normal.
+- Still unverified: how the sizes feel to people, and whether Large is comfortable
+  to follow on a real phone.

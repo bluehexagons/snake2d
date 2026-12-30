@@ -133,10 +133,12 @@ it back.
 
 The model uses `Vector2i` cells. Presentation converts cells to pixel positions using `GameRules.cell_size`. Keeping that conversion at the adapter boundary prevents interpolation or camera motion from affecting collision rules.
 
-The camera limits how far it pans on each axis so the entire playable grid
-stays visible below the HUD when it fits. Larger boards can scroll to their
-edges. Reduced Motion centers and fits the entire board. Resizing recalculates
-the framing and pan limits, including while the game is paused.
+`SnakeCamera` zooms so the entire playable grid fits below the HUD, and it only
+pans within the space left over. All three world sizes fit in every window the
+layout test covers, down to 320 by 568 and 844 by 390. A board that would need
+less than half its authored size scrolls to its edges instead, unless Reduced
+Motion is on. Resizing recalculates the framing and pan limits, including while
+the game is paused.
 
 `Gameplay` uses a bounded accumulator in `_physics_process`. It can catch up after a long frame without allowing an unbounded spiral of simulation work. `SnakeGame` advances only through `step()`, and interpolation changes only the displayed node positions. `Gameplay` tracks its transient eaten-food views explicitly, so cleanup cannot delete unrelated siblings. Food views cancel their spawn tween before starting consumption.
 
@@ -173,23 +175,29 @@ game viewport units. The HUD mode label wraps beside the score. The font uses
 distance-field rendering to stay crisp when canvas and viewport scales differ.
 
 Each `ModeButton` on the main menu starts its mode with one press and shows
-that mode's best score. For Obstacles that is the best at the saved difficulty.
+that mode's best score at the saved world size. For Obstacles that is also the
+best at the saved difficulty.
 `Main` rolls a new seed when the player picks Obstacles
 and returns focus to the last mode played.
+
+`WorldSizeSelector` is the picker on the main menu, the layout screen and High
+Scores. The first two change the saved size through `Main`, and `Main` shows a
+change on both. High Scores only uses its picker to choose a list.
 
 `LayoutMenu` is the only screen that edits a seed or the Obstacles difficulty. It
 builds its preview with
 `ObstaclePatternGenerator`, the same call `SnakeGame` makes, so the preview
 always matches the round. The menu reports a new difficulty and `Main` saves it
-through `SettingsService`. A round keeps the difficulty it started with, so Retry
-and New Layout use that one. `WorldSeed` owns the seed rules. New seeds have five
+through `SettingsService`. A round keeps the difficulty and world size it started
+with, so Retry and New Layout use those. `WorldSeed` owns the seed rules. New seeds have five
 digits so players can share them. Typed and pasted text keeps its first nine
 digits before integer conversion, so oversized input cannot overflow. Clearing
 the field keeps the previous seed. A controller changes one digit at a time. The Web preset enables Godot's
 virtual keyboard support, and the field requests a numeric keypad. The HUD shows
-the difficulty. The seed appears only on the pause and results screens.
+the difficulty. The seed and the world size appear only on the pause and results
+screens.
 
-The difficulty and High Scores pickers open when the button is released. In a
+The pickers open when the button is released. In a
 short window the list covers its own button, and opening on the press would let
 the same click choose an item.
 
@@ -222,18 +230,35 @@ is open.
 
 `GameRules` is an Inspector-editable `Resource` assigned to `Main`. Board dimensions, score values, tick timing, and camera tuning can be changed without editing scripts.
 
-`SnakeGame` receives a `RandomNumberGenerator`. Normal play randomizes it; tests supply a seed. Tail colors are a deterministic presentation gradient and do not consume model randomness. Obstacle mode also sends the selected difficulty and world seed through `ObstaclePatternGenerator`. That generator has its own random numbers, so the same pair always produces the same walls regardless of food placement.
+`columns` and `rows` describe the Normal world. `GameRules.for_world()` returns the
+same rules with the board of another world size, so the model, preview, grid and
+camera need no separate notion of size. `Gameplay` picks the rules when a round
+starts and emits `board_prepared`, and `Main` fits the grid, background and camera
+to that board.
+
+`SnakeGame` receives a `RandomNumberGenerator`. Normal play randomizes it; tests supply a seed. Tail colors are a deterministic presentation gradient and do not consume model randomness. Obstacle mode also sends the board size, selected difficulty and world seed through `ObstaclePatternGenerator`. That generator has its own random numbers, so the same three values always produce the same walls regardless of food placement.
 
 `ObstaclePatternGenerator.LEVELS` describes each difficulty: how much of the
 board becomes wall, how many clear cells separate two walls, how long walls are,
 and which shapes and arrangements may appear.
 
-| Difficulty | Clear cells between walls | Shapes | Arrangements |
+| Difficulty | Clear cells between walls: Small, Normal, Large | Shapes | Arrangements |
 | --- | --- | --- | --- |
-| Easy | 3 | Straight walls | Scatter, Ring, Band, Clearing |
-| Normal | 2 | Adds elbows | Adds Gates |
-| Hard | 2 | Adds tees, steps and cups | Adds Winding |
-| Expert | 1 | The same as Hard | Rooms, Halls |
+| Easy | 2, 3, 4 | Straight walls | Scatter, Ring, Band, Clearing |
+| Normal | 1, 2, 3 | Adds elbows | Adds Gates |
+| Hard | 1, 2, 3 | Adds tees, steps and cups | Adds Winding |
+| Expert | 1, 1, 1 | The same as Hard | Rooms, Halls |
+
+The numbers in `LEVELS` belong to the Normal world, and the generator scales them
+to the board:
+
+- The amount of wall follows the side of the board and not its area. Walls are
+  lines, and the way to the next meal is as long as the board is wide. With the
+  same share of wall everywhere, Hard was gentle in a Small world and harsh in a
+  Large one. Wall never covers more than 18% of a board.
+- Wall lengths, the space between walls, openings and rooms follow the side.
+- The number of rooms and the attempts to place walls follow the area. Halls keep
+  one or two dividing walls each way, so a Large world gets larger halls.
 
 An arrangement gives a layout its overall shape. Ring, Band and Clearing keep part
 of the board open. Gates, Winding and Halls start with long walls that have
@@ -251,8 +276,9 @@ generator that fails those tests changes shared layouts and belongs in the
 release notes.
 
 `ScoreTable` names the score lists: one per mode, and one per difficulty in
-Obstacles. The Normal list keeps the `obstacles` key that earlier versions wrote,
-so their scores stay visible. Those versions ignore the added keys.
+Obstacles, each once per world size. Normal difficulty keeps the `obstacles` key
+and the Normal world keeps every key that earlier versions wrote, so their scores
+stay visible. Those versions ignore the added keys.
 
 Pitfall mode adds a blocked cell at the cadence shown on its menu button. It
 builds the safety radius once by expanding Manhattan-distance rings from the

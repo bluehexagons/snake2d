@@ -10,16 +10,19 @@ class FakeGameplay extends Gameplay:
 	var started_mode: GameMode.Value = GameMode.Value.CLASSIC
 	var started_seed := 0
 	var started_difficulty := ObstacleDifficulty.DEFAULT
+	var started_world_size := WorldSize.DEFAULT
 
 	func start_game(
 		mode: GameMode.Value = GameMode.Value.CLASSIC,
 		world_seed: int = 0,
-		difficulty := ObstacleDifficulty.DEFAULT
+		difficulty := ObstacleDifficulty.DEFAULT,
+		world_size := WorldSize.DEFAULT
 	) -> void:
 		start_count += 1
 		started_mode = mode
 		started_seed = world_seed
 		started_difficulty = difficulty
+		started_world_size = world_size
 
 	func cleanup() -> void:
 		cleanup_count += 1
@@ -123,6 +126,7 @@ func _initialize() -> void:
 	check.expect_equal(game_session.state, GameSession.State.MAIN_MENU, "a listener's menu transition is not overwritten")
 
 	_expect_a_score_list_for_each_difficulty(game_session, gameplay, high_score_store)
+	_expect_a_score_list_for_each_world_size(game_session, gameplay, high_score_store)
 	_expect_early_exit_keeps_the_score(game_session, gameplay, high_score_store)
 	_expect_unfinished_rounds_keep_the_score(game_session, gameplay, high_score_store)
 
@@ -154,6 +158,36 @@ func _expect_a_score_list_for_each_difficulty(
 		)
 	check.expect_equal(high_score_store.stored_tables.obstacles, [30], "Normal continues the list from earlier versions")
 	check.expect_equal(game_session.get_all_high_scores().obstacles_expert, [10], "every list reaches the High Scores screen")
+	game_session.return_to_menu()
+
+func _expect_a_score_list_for_each_world_size(
+	game_session: GameSession, gameplay: FakeGameplay, high_score_store: FakeHighScoreStore
+) -> void:
+	game_session.clear_high_scores()
+	var hard := ObstacleDifficulty.Value.HARD
+	for mode in GameMode.ALL:
+		for world_size in WorldSize.ALL:
+			game_session.start_new_round(mode, 48213, hard, world_size)
+			check.expect_equal(gameplay.started_world_size, world_size, "the chosen world size reaches gameplay")
+			gameplay.game_over.emit(40 - world_size * 10)
+			check.expect_true(game_session.new_personal_best, "a lower score still leads another world size")
+	for mode in GameMode.ALL:
+		for world_size in WorldSize.ALL:
+			check.expect_equal(
+				game_session.get_high_scores(mode, hard, world_size), [40 - world_size * 10],
+				"%s keeps its own %s scores" % [GameMode.display_name(mode), WorldSize.display_name(world_size)]
+			)
+	check.expect_equal(high_score_store.stored_tables.classic, [30], "a Normal world continues the list from earlier versions")
+	check.expect_equal(game_session.get_all_high_scores().obstacles_hard_large, [20], "every size reaches the High Scores screen")
+	check.expect_equal(
+		game_session.get_round_label(), "Obstacles, Hard, Large world, seed\u00a048213",
+		"the round's name holds everything a friend needs for the same walls"
+	)
+	game_session.start_new_round(GameMode.Value.CLASSIC, 0, ObstacleDifficulty.DEFAULT, WorldSize.Value.SMALL)
+	check.expect_equal(game_session.get_round_label(), "Classic, Small world", "other modes name only the size")
+	game_session.return_to_menu()
+	game_session.start_new_round(GameMode.Value.CLASSIC)
+	check.expect_equal(game_session.get_round_label(), "Classic", "a Normal world goes without saying")
 	game_session.return_to_menu()
 
 func _expect_early_exit_keeps_the_score(

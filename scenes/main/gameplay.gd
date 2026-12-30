@@ -3,6 +3,8 @@ extends Node2D
 
 ## Adapts the deterministic SnakeGame model to Godot scenes, animation, and audio.
 
+## The board can change size between rounds. Sent before the round's first score.
+signal board_prepared(rules: GameRules)
 signal score_updated(new_score: int)
 signal game_over(final_score: int)
 signal food_spawned(position: Vector2)
@@ -35,6 +37,8 @@ var tail_retraction_direction := Vector2i.ZERO
 var time_since_tick := 0.0
 
 var _hold_seconds := 0.0
+var _authored_rules: GameRules
+## The authored rules with the board of the current world size.
 var _rules: GameRules
 var _audio_service: AudioService
 var _model_random := RandomNumberGenerator.new()
@@ -42,11 +46,13 @@ var _randomize_on_start := true
 var current_mode: GameMode.Value = GameMode.Value.CLASSIC
 var current_world_seed := 0
 var current_difficulty := ObstacleDifficulty.DEFAULT
+var current_world_size := WorldSize.DEFAULT
 
 @onready var game_world: Node2D = get_parent()
 
 ## Supplies authored dependencies before the first round starts.
 func configure(game_rules: GameRules, audio_service: AudioService) -> void:
+	_authored_rules = game_rules
 	_rules = game_rules
 	_audio_service = audio_service
 
@@ -58,7 +64,8 @@ func set_random_number_generator(random: RandomNumberGenerator) -> void:
 func start_game(
 	mode: GameMode.Value = GameMode.Value.CLASSIC,
 	world_seed: int = 0,
-	difficulty := ObstacleDifficulty.DEFAULT
+	difficulty := ObstacleDifficulty.DEFAULT,
+	world_size := WorldSize.DEFAULT
 ) -> void:
 	assert(_rules != null, "Gameplay requires GameRules before starting.")
 	assert(_audio_service != null, "Gameplay requires AudioService before starting.")
@@ -74,6 +81,8 @@ func start_game(
 	current_mode = mode
 	current_world_seed = world_seed
 	current_difficulty = difficulty
+	current_world_size = world_size
+	_rules = _authored_rules.for_world(world_size)
 	model = SnakeGame.new(
 		_rules, _model_random, current_mode, current_world_seed, current_difficulty
 	)
@@ -90,6 +99,7 @@ func start_game(
 		_show_food(model.food_cell)
 	time_since_tick = 0.0
 	_hold_seconds = 0.0
+	board_prepared.emit(_rules)
 	score_updated.emit(model.score)
 	if model.game_over:
 		_finish_round()
@@ -260,6 +270,7 @@ func get_debug_snapshot() -> Dictionary:
 		"mode": GameMode.key(model.mode),
 		"world_seed": model.world_seed,
 		"difficulty": ObstacleDifficulty.key(model.difficulty),
+		"world_size": WorldSize.key(current_world_size),
 		"obstacles": model.obstacle_cells.duplicate(),
 		"obstacle_pattern": model.obstacle_pattern_name,
 		"direction": model.snake.direction,

@@ -30,15 +30,22 @@ static func display_name(mode: Value) -> String:
 			return "Classic"
 
 ## Names a round for the pause and results screens. Only Obstacles has a
-## difficulty and a seed, and a friend needs both to build the same walls.
+## difficulty and a seed. A friend needs everything named here to build the same walls.
 static func round_label(
-	mode: Value, world_seed: int, difficulty := ObstacleDifficulty.DEFAULT
+	mode: Value,
+	world_seed: int,
+	difficulty := ObstacleDifficulty.DEFAULT,
+	world_size := WorldSize.DEFAULT
 ) -> String:
+	var parts := PackedStringArray([display_name(mode)])
 	if mode == Value.OBSTACLES:
-		return "%s, %s, seed %d" % [
-			display_name(mode), ObstacleDifficulty.display_name(difficulty), world_seed
-		]
-	return display_name(mode)
+		parts.append(ObstacleDifficulty.display_name(difficulty))
+	if world_size != WorldSize.Value.NORMAL:
+		parts.append("%s world" % WorldSize.display_name(world_size))
+	if mode == Value.OBSTACLES:
+		# The no-break space keeps the number beside its name when the label wraps.
+		parts.append("seed\u00a0%d" % world_seed)
+	return ", ".join(parts)
 
 static func from_key(value: String) -> Value:
 	match value.to_lower():

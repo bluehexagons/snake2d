@@ -202,6 +202,21 @@ async function play(pageUrl, gameUrl, { allowStartupOnly }) {
 		await press('Escape', 'PAUSED', 'Going back');
 		await press('ArrowDown');
 		await press('Enter', 'MAIN_MENU', 'Ending the run');
+		// Right of Classic is High Scores, between World size and Options.
+		await press('ArrowRight');
+		await press('ArrowUp');
+		await press('Enter');
+		await press('ArrowDown');
+		await press('Enter');
+		await until(async () => (await savedSettings()).includes('world_size="large"'), STEP_TIMEOUT,
+			() => 'Choosing a Large world should save the setting');
+		await press('ArrowLeft');
+		await press('Enter', 'GAMEPLAY', 'Playing in a Large world');
+		await expectPicture('The Large board');
+		await press('p', 'PAUSED', 'Pausing');
+		await press('ArrowDown');
+		await press('ArrowDown');
+		await press('Enter', 'MAIN_MENU', 'Ending the run');
 		await press('ArrowRight');
 		await press('ArrowDown');
 		await press('Enter', 'OPTIONS_MENU', 'Opening Options');

@@ -7,8 +7,11 @@ const DEFAULT_FOODS_PER_PIT := 3
 
 @export_category("Board")
 @export_range(8, 64, 1, "or_greater") var cell_size := 32
+## The board of a Normal world.
 @export_range(4, 100, 1, "or_greater") var columns := 23
 @export_range(4, 100, 1, "or_greater") var rows := 18
+@export var small_world := Vector2i(15, 12)
+@export var large_world := Vector2i(33, 26)
 
 @export_category("Scoring and timing")
 @export_range(1, 1000, 1, "or_greater") var points_per_food := 10
@@ -28,6 +31,16 @@ const DEFAULT_FOODS_PER_PIT := 3
 @export_range(0.0, 2.0, 0.01, "or_greater") var food_attraction_weight := 0.5
 @export_range(0.0, 2.0, 0.01, "or_greater") var look_ahead_weight := 0.66
 @export_range(0.0, 2.0, 0.01, "or_greater") var snake_center_weight := 0.3
+
+## Returns these rules with the board of a world size.
+func for_world(world_size: WorldSize.Value) -> GameRules:
+	if world_size == WorldSize.Value.NORMAL:
+		return self
+	var board := small_world if world_size == WorldSize.Value.SMALL else large_world
+	var sized := duplicate() as GameRules
+	sized.columns = board.x
+	sized.rows = board.y
+	return sized
 
 func board_size_cells() -> Vector2i:
 	return Vector2i(columns, rows)

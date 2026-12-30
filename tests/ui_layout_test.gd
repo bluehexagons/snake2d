@@ -30,6 +30,9 @@ func _run() -> void:
 	# Headless coverage can exercise the full ultrawide size at every density.
 	if DisplayServer.get_name() == "headless":
 		sizes.append(Vector2i(2560, 1080))
+	var longest_label := GameMode.round_label(
+		GameMode.Value.OBSTACLES, WorldSeed.MAX_VALUE, ObstacleDifficulty.Value.EXPERT, WorldSize.Value.LARGE
+	)
 	for density in [1.0, 1.35, 2.0]:
 		for dimensions in sizes:
 			root.size = Vector2i(Vector2(dimensions) * density)
@@ -48,8 +51,10 @@ func _run() -> void:
 			for state in main.ui_state_manager.ui_elements:
 				main.ui_state_manager.change_state(state)
 				var menu := main.ui_state_manager.ui_elements[state] as ScrollContainer
+				if menu is PauseMenu:
+					menu.show_round(GameMode.Value.OBSTACLES, longest_label)
 				if menu is GameOverPanel:
-					menu.show_result(20, SnakeGame.StepResult.FILLED_BOARD, GameMode.Value.OBSTACLES, true, 20, 999999999, ObstacleDifficulty.Value.EXPERT)
+					menu.show_result(20, SnakeGame.StepResult.FILLED_BOARD, GameMode.Value.OBSTACLES, true, 20, longest_label)
 				for frame in 5:
 					await process_frame
 				if menu is GameOverPanel and dimensions == Vector2i(1280, 720):
@@ -133,7 +138,10 @@ func _run() -> void:
 			# In short windows the choices cover their button, so the click that opens
 			# them must not also pick the one under the pointer.
 			for case in [
+				[UIStateManager.UIState.MAIN_MENU, main.main_menu.world_size_selector, "WorldSizePopup"],
 				[UIStateManager.UIState.HIGH_SCORES, main.high_scores_menu.mode_selector, "ModePopup"],
+				[UIStateManager.UIState.HIGH_SCORES, main.high_scores_menu.world_size_selector, "ScoreSizePopup"],
+				[UIStateManager.UIState.LAYOUTS, main.layout_menu.world_size_selector, "LayoutSizePopup"],
 				[UIStateManager.UIState.LAYOUTS, main.layout_menu.difficulty_selector, "DifficultyPopup"],
 			]:
 				main.ui_state_manager.change_state(case[0])
@@ -185,11 +193,7 @@ func _run() -> void:
 			var pause_button := main.gameplay_pause_button
 			check.expect_false(hint_rect.intersects(pause_button.get_rect()), "the first-move prompt clears Pause")
 			check.expect_false(hud_rect.intersects(pause_button.get_rect()), "the HUD clears Pause")
-			var board := main.play_area_background
-			var board_rect := board.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, board.size)
-			check.expect_true(board_rect.position.y >= layer.gameplay_top_inset(), "the HUD stays above the board")
-			var pause_rect := pause_button.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, pause_button.size)
-			check.expect_false(board_rect.intersects(pause_rect), "Pause leaves the entire board playable")
+			_expect_board_in_view(main, layer, dimensions)
 			if not capture_dir.is_empty():
 				await _capture_ui(capture_dir.path_join("%dx%d-Ready-dpi%s.png" % [dimensions.x, dimensions.y, density]))
 			_key(KEY_P)
@@ -220,6 +224,12 @@ func _run() -> void:
 			_click(main.pause_menu.menu_button)
 			await process_frame
 			check.expect_equal(main.game_session.state, GameSession.State.MAIN_MENU, "pointer returns to the menu after pause")
+			for world_size in [WorldSize.Value.SMALL, WorldSize.Value.LARGE]:
+				main.game_session.start_new_round(GameMode.Value.CLASSIC, 0, ObstacleDifficulty.DEFAULT, world_size)
+				for frame in 3:
+					await process_frame
+				_expect_board_in_view(main, layer, dimensions)
+				main.game_session.return_to_menu()
 	# Reflow the live seed editor in both directions without recreating controls.
 	main.ui_state_manager.change_state(UIStateManager.UIState.LAYOUTS)
 	main.layout_menu.show_seed(123456)
@@ -237,7 +247,7 @@ func _run() -> void:
 	main.ui_state_manager.change_state(UIStateManager.UIState.MAIN_MENU, main.main_menu.layouts_button)
 	_key(KEY_TAB)
 	await process_frame
-	check.expect_equal(root.gui_get_focus_owner(), main.main_menu.scores_button, "Tab advances from the modes to the other menu actions")
+	check.expect_equal(root.gui_get_focus_owner(), main.main_menu.world_size_selector, "Tab advances from the modes to the other menu choices")
 	await _expect_menu_arrow_navigation(main)
 	await _expect_board_stays_visible_after_resize(main)
 	# Let the final 50 ms focus cue finish before tearing down the native mixer.
@@ -266,6 +276,35 @@ func _expect_menu_arrow_navigation(main: Main) -> void:
 					pending.append(target)
 		for button in main.main_menu.get_buttons():
 			check.expect_true(button in reached, "arrow keys reach %s at %s" % [button.name, dimensions])
+	var menu := main.main_menu
+	for step: Array in [
+		[Vector2i(1000, 800), menu.world_size_selector, KEY_LEFT, menu.classic_button],
+		[Vector2i(1000, 800), menu.world_size_selector, KEY_DOWN, menu.scores_button],
+		[Vector2i(1000, 800), menu.options_button, KEY_LEFT, menu.pitfall_button],
+		[Vector2i(390, 844), menu.layouts_button, KEY_DOWN, menu.world_size_selector],
+		[Vector2i(390, 844), menu.world_size_selector, KEY_DOWN, menu.scores_button],
+		[Vector2i(390, 844), menu.scores_button, KEY_RIGHT, menu.options_button],
+		[Vector2i(390, 844), menu.options_button, KEY_LEFT, menu.scores_button],
+	]:
+		root.size = step[0]
+		for frame in 8:
+			await process_frame
+		step[1].grab_focus()
+		_key(step[2])
+		check.expect_equal(
+			root.gui_get_focus_owner(), step[3],
+			"%s moves from %s to the control beside it at %s" % [OS.get_keycode_string(step[2]), step[1].name, step[0]]
+		)
+
+func _expect_board_in_view(main: Main, layer: ResponsiveUILayer, dimensions: Vector2i) -> void:
+	var board := main.play_area_background
+	var board_rect := board.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, board.size)
+	var world := "%s world at %s" % [WorldSize.display_name(main.game_session.current_world_size), dimensions]
+	check.expect_true(root.get_visible_rect().encloses(board_rect), "the window shows the whole %s" % world)
+	check.expect_true(board_rect.position.y >= layer.gameplay_top_inset(), "the HUD stays above the %s" % world)
+	var pause_button := main.gameplay_pause_button
+	var pause_rect := pause_button.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, pause_button.size)
+	check.expect_false(board_rect.intersects(pause_rect), "Pause covers none of the %s" % world)
 
 func _capture_ui(path: String) -> void:
 	# A settled screen may never redraw without an explicit capture request.
@@ -277,7 +316,7 @@ func _expect_board_stays_visible_after_resize(main: Main) -> void:
 	root.size = Vector2i(1280, 480)
 	for frame in 5:
 		await process_frame
-	main.start_new_round()
+	main.game_session.start_new_round(GameMode.Value.CLASSIC)
 	var camera_rules := main.game_rules.duplicate() as GameRules
 	camera_rules.camera_look_ahead_cells = 100.0
 	camera_rules.camera_smoothing = 1.0
