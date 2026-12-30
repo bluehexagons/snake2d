@@ -26,6 +26,7 @@ func _initialize() -> void:
 		_every_layout_leaves_two_ways_out(2 if world_size == WorldSize.Value.LARGE else 6)
 		_difficulty_controls_the_amount_of_wall()
 		_no_two_walls_look_alike()
+		_walls_make_no_unwanted_shapes()
 		_only_expert_builds_rooms()
 		_gentle_levels_have_no_narrow_passages()
 		_expert_fills_the_board()
@@ -58,9 +59,9 @@ func _layouts_are_repeatable() -> void:
 ## seed now builds other walls, so mention it in the release notes.
 func _shared_seeds_keep_their_walls(rules: GameRules) -> void:
 	var expected := {
-		WorldSize.Value.SMALL: ["4d04032b6694a82c", "bb3b4aad305c9034", "95fce14bf28d7f1b", "e2be33686395b36e"],
-		WorldSize.Value.NORMAL: ["a61e1c5ef5463132", "98dd114e191dc4fa", "ed51aa869131b8d0", "af56ff1938a5606a"],
-		WorldSize.Value.LARGE: ["423e5a661223a260", "1b8597444be74a9c", "c614514ec9c86326", "d22eaaf59df14c46"],
+		WorldSize.Value.SMALL: ["4d04032b6694a82c", "bb3b4aad305c9034", "60831646a7025b85", "6b6b2dfc61a80b9d"],
+		WorldSize.Value.NORMAL: ["a61e1c5ef5463132", "98dd114e191dc4fa", "fe24668e1541e167", "b403cf95e2348b45"],
+		WorldSize.Value.LARGE: ["423e5a661223a260", "1b8597444be74a9c", "df448b722eab7bb5", "62fa337a27c49569"],
 	}
 	for world_size: WorldSize.Value in expected:
 		board = rules.for_world(world_size).board_size_cells()
@@ -123,6 +124,21 @@ func _no_two_walls_look_alike() -> void:
 					seen.has(shape), "%s seed %d repeats no wall" % [_name(difficulty), world_seed]
 				)
 				seen[shape] = true
+
+func _walls_make_no_unwanted_shapes() -> void:
+	for difficulty in ObstacleDifficulty.ALL:
+		for world_seed in seeds:
+			var walls := _as_set(_walls(world_seed, difficulty))
+			check.expect_false(
+				WallShapes.has_unwanted(walls), "%s seed %d has only plain shapes" % [_name(difficulty), world_seed]
+			)
+			var bends := {}
+			for wall: Array[Vector2i] in ObstaclePatternGenerator._separate_walls(walls):
+				var bend := WallShapes.zigzag_bend(wall)
+				check.expect_false(
+					bend != 0 and bends.has(bend), "%s seed %d has no matching zigzags" % [_name(difficulty), world_seed]
+				)
+				bends[bend] = true
 
 func _is_straight(wall: Array[Vector2i]) -> bool:
 	return (

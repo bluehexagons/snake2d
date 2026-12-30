@@ -18,9 +18,14 @@ func _run() -> void:
 func _expect_seed_parsing() -> void:
 	for case: Array in [["", 0], ["walls", 0], ["48213", 48213], ["Seed 48213", 48213], ["0", 1], ["00042", 42], ["9".repeat(1000), WorldSeed.MAX_VALUE]]:
 		check.expect_equal(WorldSeed.parse(case[0]), case[1], "seed text %s" % case[0].left(12))
-	for index in 200:
-		var rolled := WorldSeed.roll(WorldSeed.ROLL_MAX)
-		check.expect_true(rolled >= WorldSeed.ROLL_MIN and rolled < WorldSeed.ROLL_MAX, "a new seed has five digits and differs from the last one")
+	var previous := 0
+	for index in 500:
+		var rolled := WorldSeed.roll(previous)
+		check.expect_true(rolled >= WorldSeed.ROLL_MIN and rolled <= WorldSeed.ROLL_MAX, "a new seed has five digits")
+		check.expect_true(rolled != previous, "a new seed differs from the last one")
+		for digit in 10:
+			check.expect_false(str(rolled).contains(str(digit).repeat(2)), "a new seed doubles no digit")
+		previous = rolled
 
 func _expect_seed_entry() -> void:
 	root.size = Vector2i(800, 600)

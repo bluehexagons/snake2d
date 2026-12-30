@@ -160,7 +160,7 @@ func _place_pit() -> void:
 	for pool: Array[Vector2i] in [clear, close]:
 		while not pool.is_empty():
 			var index := _random.randi_range(0, pool.size() - 1)
-			if _leaves_two_ways(pool[index]):
+			if _leaves_two_ways(pool[index]) and not _makes_unwanted_shape(pool[index]):
 				obstacle_cells.append(pool[index])
 				return
 			pool[index] = pool[-1]
@@ -187,6 +187,12 @@ func _leaves_two_ways(pit: Vector2i) -> bool:
 	var blocked := obstacle_cells.duplicate()
 	blocked.append(pit)
 	return BoardRoutes.has_two_ways_everywhere(board.size, blocked, snake.body[0])
+
+func _makes_unwanted_shape(pit: Vector2i) -> bool:
+	var pits: Dictionary[Vector2i, bool] = {pit: true}
+	for obstacle in obstacle_cells:
+		pits[obstacle] = true
+	return WallShapes.has_unwanted(pits)
 
 func _cells_near_snake() -> Dictionary[Vector2i, bool]:
 	# Expand one Manhattan-distance ring at a time from the whole snake.

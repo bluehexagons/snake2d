@@ -55,7 +55,7 @@ The layers have deliberately different responsibilities:
 
 | Layer | Responsibility | Godot dependency |
 | --- | --- | --- |
-| `SnakeState`, `GridBoard`, `BoardRoutes`, `SnakeGame` | Grid rules, modes, collision, growth, food, obstacles, score, timing | `RefCounted`, value types, RNG |
+| `SnakeState`, `GridBoard`, `BoardRoutes`, `WallShapes`, `SnakeGame` | Grid rules, modes, collision, growth, food, obstacles, score, timing | `RefCounted`, value types, RNG |
 | `Gameplay` | Model ticking, scenes, interpolation, pooling, gameplay audio | `Node2D` and scene tree |
 | `GameSession` | Application state, pause ownership, round lifecycle, high scores | `Node` and `SceneTree.paused` |
 | `UIStateManager` | Visibility, focus, and transitions between UI panels | `Control`, signals, tweens |
@@ -190,7 +190,7 @@ builds its preview with
 always matches the round. The menu reports a new difficulty and `Main` saves it
 through `SettingsService`. A round keeps the difficulty and world size it started
 with, so Retry and New Layout use those. `WorldSeed` owns the seed rules. New seeds have five
-digits so players can share them. Typed and pasted text keeps its first nine
+digits so players can share them, and no digit comes twice in a row. Typed and pasted text keeps its first nine
 digits before integer conversion, so oversized input cannot overflow. Clearing
 the field keeps the previous seed. A controller changes one digit at a time. The Web preset enables Godot's
 virtual keyboard support, and the field requests a numeric keypad. The HUD shows
@@ -282,6 +282,24 @@ Every arrangement aims for its level's amount of wall, which keeps two layouts o
 one difficulty comparable. `BoardRoutes` rejects a layout when closing any single
 free cell would cut off part of the board, so there are always two ways out. The
 generator uses only whole numbers, because rounding can differ between devices.
+
+Random walls can line up into a sign or a crude drawing that nobody intended. The
+generator works against that in two steps:
+
+- It avoids the parts such shapes are made of. The stem of a tee stands off the
+  middle of its bar, a cup is no deeper than it is wide, and a layout has at most
+  one zigzag for each way of bending.
+- `WallShapes` then checks the finished layout, including how separate walls line
+  up. It rejects walls that run out from one spot and all bend the same way, and a
+  line that stands on a short matching foot.
+
+The generator moves on to its next try after a rejected layout. Every seed therefore
+still builds walls, including one a player types, and it builds the same walls
+everywhere. The rules describe plain geometry in every size, turn and mirror image,
+so they reject many harmless layouts as well. They lower the odds and cannot
+recognize everything a person might see. Describe a new case in the same neutral
+terms. Keep names and pictures of unwanted shapes out of the code, tests and docs.
+
 When an arrangement does not fit after several tries, the generator falls back to
 the level's first one and asks for less wall each time. Even a narrow custom board
 then gets some walls, unless it is too small for any.
@@ -297,10 +315,10 @@ stay visible. Those versions ignore the added keys.
 Pitfall mode adds a blocked cell at the cadence shown on its menu button. A pit
 never appears in the row or column ahead of the snake, which follows a queued
 turn. It also has to leave two ways out of every free cell, by the same
-`BoardRoutes` rule as the walls. Among the cells that qualify, the model first
-tries those outside a safety radius around the snake, built by expanding
-Manhattan-distance rings. When no cell qualifies, the board has no room and that
-pit is left out.
+`BoardRoutes` rule as the walls, and the pits together have to pass `WallShapes`.
+Among the cells that qualify, the model first tries those outside a safety radius
+around the snake, built by expanding Manhattan-distance rings. When no cell
+qualifies, the board has no room and that pit is left out.
 
 On wall-free boards, food placement samples the column-ordered free-cell list
 directly. With walls, a flood fill stores blocked and visited flags in a

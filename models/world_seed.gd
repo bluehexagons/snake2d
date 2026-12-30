@@ -10,12 +10,20 @@ const MAX_DIGITS := 9
 const ROLL_MIN := 10_000
 const ROLL_MAX := 99_999
 
-## Picks a new five-digit seed, never the one just played.
+## Picks a new five-digit seed, never the one just played. No digit comes twice in a
+## row. Such a seed is easier to read out, and some doubled digits have other meanings.
 static func roll(previous := 0) -> int:
-	var next := randi_range(ROLL_MIN, ROLL_MAX)
-	if next != previous:
-		return next
-	return ROLL_MIN if next == ROLL_MAX else next + 1
+	var next := previous
+	while next == previous or _doubles_a_digit(next):
+		next = randi_range(ROLL_MIN, ROLL_MAX)
+	return next
+
+static func _doubles_a_digit(value: int) -> bool:
+	var digits := str(value)
+	for index in range(1, digits.length()):
+		if digits[index] == digits[index - 1]:
+			return true
+	return false
 
 ## Keeps the digits from typed or pasted text, such as "Seed 48213".
 static func digits_in(text: String) -> String:

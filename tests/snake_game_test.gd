@@ -173,6 +173,7 @@ func _pitfall_never_leaves_a_dead_end() -> void:
 			TestRoutes.cells_that_cut(game.board.size, pits, game.snake.body[0]), [] as Array[Vector2i],
 			"every place keeps two ways out between pits"
 		)
+		check.expect_false(WallShapes.has_unwanted(pits), "pits make only plain shapes")
 
 func _pitfall_leaves_a_pit_out_when_there_is_no_room() -> void:
 	var rules := GameRules.new()

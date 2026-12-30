@@ -63,9 +63,10 @@ Read the model in this order:
 1. `models/grid_board.gd`
 2. `models/snake_state.gd`
 3. `models/snake_game.gd`
-4. `models/board_routes.gd`
+4. `models/board_routes.gd` and `models/wall_shapes.gd`
 5. `models/world_seed.gd` and `models/obstacle_pattern_generator.gd`
-6. `tests/snake_game_test.gd` and `tests/obstacle_pattern_test.gd`
+6. `tests/snake_game_test.gd`, `tests/obstacle_pattern_test.gd` and
+   `tests/wall_shapes_test.gd`
 
 Set a breakpoint in `SnakeGame.step()` and inspect one movement tick. The model uses cells rather than pixels and has no scene-node references. The tests show why entering the departing tail cell is legal and how two quick turns are applied on consecutive ticks.
 

@@ -584,3 +584,42 @@ scripted player from the previous records, average meals per round:
   emulating a 390×844 phone, a Large Classic and a Small Obstacles round started
   and paused by touch without errors.
 - Still unverified: how the new walls and pits feel to people.
+
+## Unwanted shapes — 2026-12-30
+
+Godot 4.8 stable on Debian 13, with the changes accompanying this record. Private
+detectors outside this repository looked for signs and crude drawings in 36,000
+layouts, 3,000 seeds for each size and difficulty. They were written separately from
+the rules in `WallShapes` and first tried on examples they had to find. The number of
+layouts they flagged:
+
+| Kind | Before | After |
+| --- | --- | --- |
+| Four walls around one spot, all bending the same way | 2 | 0 |
+| Three walls around one spot, all bending the same way | 531 | 428 |
+| Two zigzags that bend the same way | 95 | 0 |
+| A line on a matching foot, close match | 2,226 | 156 |
+| The same, loose match | 425 | 436 |
+
+- Every flagged layout that remains was reviewed on contact sheets, and doubtful ones
+  again at a larger size. None read as a sign or a drawing. Nearly all of the 156 are plain
+  junctions between two halls. Another 80 Hard and Expert layouts picked at random
+  showed nothing the detectors had missed.
+- The check rejects 51% of tries on Small Expert, 44% on Normal Expert, 34% on Small
+  Hard, 18% on Large Expert and 15% on Normal Hard for walls around one spot. The rule
+  about a foot adds up to 16%, on Large Expert. At most 1.7% of seeds fall back to
+  another arrangement.
+- A layout took 1.5 to 10 ms on average and 72 ms at most, with three processes
+  running at once.
+- The amount of wall and the difficulty stayed the same. The scripted player from the
+  previous records averaged 14.6, 22.2 and 30.5 meals on Hard and 11.8, 16.8 and 23.6
+  on Expert in a Small, Normal and Large world. Pitfall was not measured again.
+- Before the change, the pits of 8 in 1,500 Small Pitfall rounds broke a rule after 20
+  pits, and 54 did after 30. Placing one of the first 40 pits now takes at most 1.6 ms.
+  On a Large board that is almost full, after 337 pits, one took 289 ms.
+- Taking out the layout check, the zigzag limit or the pit check makes a test fail.
+- All source suites, the composed-scene smoke, the Bash tooling tests and the
+  packaged Web check passed. In Chrome emulating a 390×844 phone, a Large Classic and
+  a Small Obstacles round started by touch without errors.
+- Still unverified: what other people see in the walls. The snake's own path and seeds
+  that players type are not checked.

@@ -142,7 +142,7 @@ var _walls: Dictionary[Vector2i, bool] = {}
 var _closed := PackedByteArray()
 ## The closed cells before any wall stands.
 var _closed_at_first := PackedByteArray()
-## How many walls have each outline.
+## How many walls have each outline. A key with one number is the bend of a zigzag.
 var _outlines: Dictionary[Array, int] = {}
 var _arrangement: Arrangement
 var _lengths: Vector2i
@@ -206,6 +206,8 @@ func _generate() -> Dictionary:
 		if not _build():
 			continue
 		if _walls.size() > _most_walls or _walls.size() <= best.size():
+			continue
+		if WallShapes.has_unwanted(_walls):
 			continue
 		if not BoardRoutes.has_two_ways_everywhere(_size, _walls.keys(), _spawn):
 			continue
@@ -445,17 +447,21 @@ func _shape_cells(shape: Shape, length: int) -> Array[Vector2i]:
 		Shape.ELBOW:
 			cells.append_array(_line(Vector2i.DOWN, Vector2i.DOWN, arm - 1))
 		Shape.TEE:
-			var stem := _random.randi_range(1, maxi(1, length - 2))
-			cells.append_array(_line(Vector2i(stem, 1), Vector2i.DOWN, arm - 1))
+			# The stem stands off the middle. A short bar has no such place, so it gets
+			# a short stem.
+			var stem := _random.randi_range(1, maxi(1, (length - 3) / 2))
+			cells.append_array(_line(Vector2i(stem, 1), Vector2i.DOWN, arm - 1 if length > 4 else 1))
 		Shape.STEP:
 			var drop := _random.randi_range(2, _by_side(4))
 			cells.append_array(_line(Vector2i(length - 1, 1), Vector2i.DOWN, drop))
 			cells.append_array(_line(Vector2i(length, drop), Vector2i.RIGHT, arm - 1))
 		Shape.CUP:
 			var width := maxi(length, _gap + 2)
+			# No deeper than it is wide.
+			var depth := mini(_by_side(4), width - 1)
 			cells = _line(Vector2i.ZERO, Vector2i.RIGHT, width)
-			cells.append_array(_line(Vector2i.DOWN, Vector2i.DOWN, mini(arm, _by_side(4)) - 1))
-			cells.append_array(_line(Vector2i(width - 1, 1), Vector2i.DOWN, _random.randi_range(1, _by_side(4))))
+			cells.append_array(_line(Vector2i.DOWN, Vector2i.DOWN, mini(arm - 1, depth)))
+			cells.append_array(_line(Vector2i(width - 1, 1), Vector2i.DOWN, _random.randi_range(1, depth)))
 	return cells
 
 ## A closed ring with doorways in two sides, or three when it is large.
@@ -607,7 +613,8 @@ func _distance_from_arrangement(cell: Vector2i) -> int:
 			return 0
 
 ## Records the outline of every separate wall in the cells. Returns false and records
-## nothing when the layout already has as many walls like one of them as it may.
+## nothing when the layout already has as many walls like one of them as it may, or a
+## zigzag that bends the same way.
 func _claim_outlines(cells: Variant, repeats_straight := false) -> bool:
 	var claimed := _outlines.duplicate()
 	var allowed := 1 + _size.x * _size.y / CELLS_PER_COPY
@@ -618,6 +625,11 @@ func _claim_outlines(cells: Variant, repeats_straight := false) -> bool:
 		var is_straight := extent.x == 1 or extent.y == 1
 		if claimed[outline] > allowed and not (repeats_straight and is_straight):
 			return false
+		var bend := WallShapes.zigzag_bend(wall)
+		if bend != 0:
+			if claimed.has([bend]):
+				return false
+			claimed[[bend]] = 1
 	_outlines = claimed
 	return true
 
