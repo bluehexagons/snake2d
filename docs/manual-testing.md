@@ -508,27 +508,30 @@ Godot 4.8 stable on Debian 13, with the changes accompanying this record. The
 scripted player from the previous record played each combination. Average meals
 per round:
 
-| Walls | Small, 15×12 | Normal, 23×18 | Large, 33×26 |
+| Walls | Small, 17×13 | Normal, 23×18 | Large, 33×26 |
 | --- | --- | --- | --- |
-| None (Classic) | 24.0 | 37.8 | 55.1 |
-| Pitfall | 9.5 | 11.8 | 13.5 |
-| Easy | 20.0 | 30.2 | 44.7 |
-| Normal | 16.1 | 25.8 | 35.4 |
-| Hard | 13.5 | 21.9 | 29.1 |
-| Expert | 11.7 | 15.2 | 22.5 |
+| None (Classic) | 26.9 | 37.8 | 55.1 |
+| Pitfall | 9.9 | 11.8 | 13.5 |
+| Easy | 21.9 | 30.2 | 44.7 |
+| Normal | 17.5 | 25.8 | 35.4 |
+| Hard | 14.6 | 21.9 | 29.1 |
+| Expert | 11.8 | 15.2 | 22.5 |
 
-- Compared with an open board of the same size, the player kept 80% to 83% of its
-  meals on Easy, 64% to 68% on Normal, 53% to 58% on Hard and 40% to 49% on Expert.
+- Compared with an open board of the same size, the player kept 80% to 81% of its
+  meals on Easy, 64% to 68% on Normal, 53% to 58% on Hard and 40% to 44% on Expert.
   With the same share of wall at every size, Hard ranged from 47% to 68%.
+- Small was first 15×12. None of 104 Rooms layouts sampled there held a room, because
+  the smallest one missed by a cell. At 17×13 all 104 do, and a test now looks for
+  the room itself.
 - Large halls vary the most between seeds, by 6.3 meals (standard deviation) over
   24 layouts. Large rooms vary by 1.3.
-- 150 seeds for each size and difficulty built at least 149 different boards, and
-  none repeats a wall. Generating one took 4 to 13 ms on average and 64 ms at most.
+- 150 seeds for each size and difficulty built 150 different boards, and none
+  repeats a wall. Generating one took 3 to 13 ms on average and 64 ms at most.
 - All source suites, the composed-scene smoke, the Bash tooling tests and the
   packaged Web check passed. The Web check now also plays a Large world.
 - The layout test found the whole board in view at each size in nine windows and
   three pixel densities. Captures of the menus, pickers and rounds were reviewed.
-  On a 390×844 screen a cell is 25 pixels wide in a Small world, 16 in a Normal one
+  On a 390×844 screen a cell is 22 pixels wide in a Small world, 16 in a Normal one
   and 11 in a Large one.
 - In Chrome emulating that phone, tapping chose Large for a Classic round and Small
   for the previewed Obstacles layout, and Small was still chosen after a reload. A

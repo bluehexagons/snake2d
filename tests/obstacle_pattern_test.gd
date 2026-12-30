@@ -56,7 +56,7 @@ func _layouts_are_repeatable() -> void:
 ## seed now builds other walls, so mention it in the release notes.
 func _shared_seeds_keep_their_walls(rules: GameRules) -> void:
 	var expected := {
-		WorldSize.Value.SMALL: ["2b1439bc8ba437e4", "cfaa9dcf0c1979ea", "32497dcf90163677", "e994f9540706d5b9"],
+		WorldSize.Value.SMALL: ["36d1ca59a32d971d", "ae2d1ef23a8be5c8", "2587fb4def923b99", "097a9cc28697787c"],
 		WorldSize.Value.NORMAL: ["27baa1775fa06069", "27dfc737f0aa9822", "929017556acd7691", "5eff176973958ddc"],
 		WorldSize.Value.LARGE: ["4a6465174d6af02b", "03c2c25af8836321", "79645d6910f8c53a", "84d23da64869abfd"],
 	}
@@ -88,8 +88,9 @@ func _difficulty_controls_the_amount_of_wall() -> void:
 			var walls := _walls(world_seed, difficulty)
 			counts.append(walls.size())
 			for wall in walls:
-				var distance := absi(wall.x - board.x / 2) + absi(wall.y - board.y / 2)
-				if distance <= ObstaclePatternGenerator.SPAWN_CLEARANCE:
+				var away := (wall - board / 2).abs()
+				var straight_ahead := away.x == 0 or away.y == 0
+				if away.x + away.y <= (3 if straight_ahead or board.y >= 18 else 2):
 					check.expect_true(false, "%s seed %d keeps the start clear" % [_name(difficulty), world_seed])
 		counts.sort()
 		medians.append(counts[seeds / 2])
@@ -145,12 +146,36 @@ func _only_expert_builds_rooms() -> void:
 	for difficulty in ObstacleDifficulty.ALL:
 		var closed_in := 0
 		for world_seed in seeds:
-			if _layout(world_seed, difficulty).name in ["Rooms", "Halls"]:
+			var layout := _layout(world_seed, difficulty)
+			if layout.name in ["Rooms", "Halls"]:
 				closed_in += 1
+			if layout.name == "Rooms":
+				check.expect_true(
+					_holds_a_room(_as_set(layout.cells)), "seed %d holds a room on a %s board" % [world_seed, board]
+				)
 		if difficulty == ObstacleDifficulty.Value.EXPERT:
 			check.expect_true(closed_in > seeds / 2, "Expert builds rooms and halls")
 		else:
 			check.expect_equal(closed_in, 0, "%s builds no rooms" % _name(difficulty))
+
+## Looks for four corners whose sides are mostly wall. The rest is doorways.
+func _holds_a_room(walls: Dictionary[Vector2i, bool]) -> bool:
+	for corner: Vector2i in walls:
+		for width in range(5, 14):
+			if not walls.has(corner + Vector2i(width - 1, 0)):
+				continue
+			for height in range(5, 14):
+				var last := Vector2i(width - 1, height - 1)
+				if not walls.has(corner + Vector2i(0, last.y)) or not walls.has(corner + last):
+					continue
+				var sides := 0
+				for x in width:
+					sides += int(walls.has(corner + Vector2i(x, 0))) + int(walls.has(corner + Vector2i(x, last.y)))
+				for y in range(1, last.y):
+					sides += int(walls.has(corner + Vector2i(0, y))) + int(walls.has(corner + Vector2i(last.x, y)))
+				if sides * 10 >= (width + height - 2) * 2 * 7:
+					return true
+	return false
 
 ## Walls are lines, so a world with twice the side needs twice the wall to play
 ## alike. Following the area instead would bury a Large world.

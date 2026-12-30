@@ -259,6 +259,8 @@ to the board:
 - Wall lengths, the space between walls, openings and rooms follow the side.
 - The number of rooms and the attempts to place walls follow the area. Halls keep
   one or two dividing walls each way, so a Large world gets larger halls.
+- Three cells around the start stay free. In a Small world a wall may stand one cell
+  closer, but not straight ahead, or no room would fit beside the start.
 
 An arrangement gives a layout its overall shape. Ring, Band and Clearing keep part
 of the board open. Gates, Winding and Halls start with long walls that have

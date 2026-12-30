@@ -10,7 +10,8 @@ const DEFAULT_FOODS_PER_PIT := 3
 ## The board of a Normal world.
 @export_range(4, 100, 1, "or_greater") var columns := 23
 @export_range(4, 100, 1, "or_greater") var rows := 18
-@export var small_world := Vector2i(15, 12)
+## Any smaller and Expert has no space for a room.
+@export var small_world := Vector2i(17, 13)
 @export var large_world := Vector2i(33, 26)
 
 @export_category("Scoring and timing")

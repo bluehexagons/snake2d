@@ -13,7 +13,7 @@ The snake waits for your first direction before it moves.
 
 **World size** on the main menu applies to every mode. The game remembers it:
 
-- **Small** is 15 by 12 cells, for shorter and tighter rounds.
+- **Small** is 17 by 13 cells, for shorter and tighter rounds.
 - **Normal** is 23 by 18 cells.
 - **Large** is 33 by 26 cells, with room for a much longer snake.
 

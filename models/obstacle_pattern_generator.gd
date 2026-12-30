@@ -99,6 +99,7 @@ const DIRECTIONS: Array[Vector2i] = [
 	Vector2i(0, -1), Vector2i(1, -2), Vector2i(1, -1), Vector2i(2, -1),
 ]
 const MAX_WALL_PERCENT := 18
+## The free cells around the start.
 const SPAWN_CLEARANCE := 3
 const MIN_ROOM_INSIDE := 3
 const MAX_ATTEMPTS := 36
@@ -541,7 +542,12 @@ func _can_hold_wall(cell: Vector2i) -> bool:
 	)
 
 func _is_near_spawn(cell: Vector2i) -> bool:
-	return absi(cell.x - _spawn.x) + absi(cell.y - _spawn.y) <= SPAWN_CLEARANCE
+	var away := (cell - _spawn).abs()
+	# On a smaller board walls may come one cell closer, but not straight ahead.
+	# Otherwise no room would fit beside the start.
+	var straight_ahead := away.x == 0 or away.y == 0
+	var is_smaller := mini(_size.x, _size.y) < TUNED_SIDE
+	return away.x + away.y <= SPAWN_CLEARANCE - int(is_smaller and not straight_ahead)
 
 func _add(cell: Vector2i) -> void:
 	if Rect2i(Vector2i.ZERO, _size).has_point(cell) and not _is_near_spawn(cell):
