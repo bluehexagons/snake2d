@@ -10,6 +10,7 @@ func _initialize() -> void:
 	_the_departing_tail_cell_is_legal()
 	_food_is_deterministic_and_never_occupies_the_snake()
 	_food_stays_in_the_reachable_part_of_the_board()
+	_food_avoids_dead_ends_while_other_cells_are_open()
 	_pitfall_adds_safely_placed_pits_on_schedule()
 	_pitfall_keeps_the_buffered_turn_open_when_space_is_tight()
 	_obstacle_worlds_are_seeded_and_protect_the_spawn()
@@ -101,6 +102,31 @@ func _food_stays_in_the_reachable_part_of_the_board() -> void:
 	check.expect_equal(game.step(), SnakeGame.StepResult.ATE_FOOD, "the reachable strip still has room for food")
 	check.expect_equal(game.food_cell, last_reachable, "food avoids the disconnected column")
 	check.expect_equal(game.step(), SnakeGame.StepResult.FILLED_BOARD, "eating the last reachable meal completes the round")
+
+func _food_avoids_dead_ends_while_other_cells_are_open() -> void:
+	# The top row is a one-cell-wide passage that ends at the left edge.
+	#   . . . . .
+	#   # # # # .
+	#   . . . . .
+	#   . . . . .
+	var game := _new_game(Vector2i(5, 4), 3)
+	for x in 4:
+		game.obstacle_cells.append(Vector2i(x, 1))
+	var dead_ends: Array[Vector2i] = [Vector2i(4, 1)]
+	for x in 5:
+		dead_ends.append(Vector2i(x, 0))
+	var chosen := {}
+	for attempt in 200:
+		chosen[game._choose_food_cell()] = true
+	for cell in dead_ends:
+		check.expect_false(chosen.has(cell), "food never lands in a passage with no way out: %s" % cell)
+	check.expect_equal(chosen.size(), 9, "every other free cell can still hold food")
+
+	game.snake.body.clear()
+	for y in [2, 3]:
+		for x in 5:
+			game.snake.body.append(Vector2i(x, y))
+	check.expect_true(game._choose_food_cell() in dead_ends, "a dead end holds the last food instead of ending the round")
 
 func _pitfall_adds_safely_placed_pits_on_schedule() -> void:
 	var rules := GameRules.new()

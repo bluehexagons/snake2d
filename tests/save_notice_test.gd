@@ -56,6 +56,7 @@ func _expect_failed_saves_stay_visible_until_saved() -> void:
 	check.expect_equal(DirAccess.make_dir_absolute(score_path), OK, "block score saves")
 	main.start_new_round()
 	main.game_session.end_round(30)
+	await create_timer(Main.RESULTS_DELAY + 0.1).timeout
 	check.expect_true(main.game_over_panel.personal_best_label.visible, "the round sets a personal best")
 	check.expect_true(main.save_notice.visible, "the results say the new best was not saved")
 	check.expect_true(_notice_text(main).contains("save your scores"), "the message names the scores")

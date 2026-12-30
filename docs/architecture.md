@@ -76,6 +76,7 @@ MAIN_MENU → PLAYING ⇄ PAUSED
 Only `GameSession` writes `SceneTree.paused`. `Main`, services, session state, and UI inherit an always-processing mode so menus continue to work while paused. `GameWorld` explicitly uses the pausable process mode, which stops gameplay, input, and camera callbacks without per-node pause checks.
 
 `Main` connects its owning window's focus loss to `GameSession.pause_round()`.
+It does the same when the controller in use disconnects.
 Alt-Tab and minimizing freeze an active round, and the gameplay HUD routes its
 pointer and touch Pause button to the same session method. Pausing clears
 pending touch gestures through the input-adapter state transition. After
@@ -83,7 +84,10 @@ returning to the window, the player can resume from the menu or use a pause
 shortcut. The project ignores gamepads while unfocused, since the system sends
 their input to every window and Start would otherwise resume the round.
 During a round, `Main` handles the Pause action before focused controls receive
-input because Space also selects menu items.
+input because Space also selects menu items. Options can open over a paused
+round, where Space selects as usual and Back returns to the pause menu.
+Resuming holds the snake for `Gameplay.RESUME_HOLD_SECONDS`. Any direction input
+ends the hold.
 The first-move hint lives in the responsive UI layer so its text stays readable
 as the board scales. `Main` selects the hint and menu prompts from the active
 input device and hides the first-move hint when gameplay accepts a direction.
@@ -102,6 +106,9 @@ frame pacing unless the native 30 FPS limit is enabled.
 `GameSession` initializes the model and views before publishing `PLAYING`, so a state observer can inspect the new round immediately. Reconfiguration disconnects the previous gameplay dependency. Removing the session releases `SceneTree.paused`, which would otherwise survive the removed main scene.
 
 `GameSession` commits its game-over state before emitting round notifications. Ordinary signal connections run synchronously, so observers must see the completed state; otherwise a listener can end the same round twice or have its own menu transition overwritten. Starting an already active round, including a paused one, is a no-op.
+
+Returning to the menu from an active round records its score first, and closing
+the window does the same. A round that ends normally was already recorded.
 
 High Scores reads a snapshot from `GameSession` each time it opens.
 
@@ -140,6 +147,10 @@ the head and the old tail cell animate between ticks.
 
 Gameplay settles the snake into its final cells before the session pauses the
 world. A collision marks the impact cell and the results panel names the cause.
+`Main` keeps the gameplay screen up for `RESULTS_DELAY` before showing the
+results. The player sees how the round ended, and because no menu is active yet,
+a late turn, pause or tap cannot press a results button. Repeats from a key held
+since the round are ignored there too.
 Completing the reachable board keeps the snake's live colors and displays a
 completion heading. If the board starts with no room for food, the results
 screen still shows it. The play area renders underneath both the food and
@@ -207,8 +218,10 @@ cell is available.
 On wall-free boards, food placement samples the column-ordered free-cell list
 directly. With walls, a flood fill stores blocked and visited flags in a
 `PackedByteArray`. It treats the moving body as traversable and walls as
-permanent. This keeps food out of sealed areas, though finding a legal sequence
-of turns can still be impossible. Both paths preserve candidate order for
+permanent. This keeps food out of sealed areas. A second pass closes every cell
+with fewer than two ways in, because the snake cannot turn around there. Dead
+ends hold food only when no other cell is free. A long body can still block
+every route to a meal. Both paths preserve candidate order for
 seeded randomness. `FILLED_BOARD` means the reachable region has no free food
 cell. Terminal steps retain their original outcome and reject new directions.
 

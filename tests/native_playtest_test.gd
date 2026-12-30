@@ -74,6 +74,9 @@ func _run() -> void:
 		game.advance_one_tick_and_snap()
 	check.expect_equal(main.game_session.state, GameSession.State.GAME_OVER, "a straight run reaches the wall")
 	check.expect_equal(game.get_round_result(), SnakeGame.StepResult.HIT_WALL, "the results identify a wall collision")
+	await _record("collision")
+	await create_timer(Main.RESULTS_DELAY + 0.1).timeout
+	check.expect_equal(main.get_current_ui_state(), UIStateManager.UIState.GAME_OVER, "the results follow the collision")
 	await _record("game-over")
 	_key(KEY_ENTER)
 	check.expect_true(main.game_session.state == GameSession.State.PLAYING and game.is_waiting_for_input(),

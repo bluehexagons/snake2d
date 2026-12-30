@@ -15,8 +15,8 @@ To pick the walls yourself, open **Choose a layout** under Obstacles. **Shuffle*
 through the previews, or type a seed from a friend to get the same layout. The
 pause and results screens show the seed of the layout you’re playing.
 
-The game saves your top 100 scores for each mode. The main menu shows the best
-one, and **High Scores** lists them all. With a keyboard or controller, focus the list and press Up or Down to scroll.
+The game saves your top 100 scores for each mode, including rounds you end early
+from the pause menu. The main menu shows the best one, and **High Scores** lists them all. With a keyboard or controller, focus the list and press Up or Down to scroll.
 
 ## Controls
 
@@ -27,11 +27,13 @@ one, and **High Scores** lists them all. With a keyboard or controller, focus th
 | Mouse | Click or drag to steer | Click | Use the on-screen Pause or Back button. |
 | Touch | Tap or swipe to steer | Tap | Use the on-screen Pause or Back button. |
 
-The game pauses when its window loses focus. Select **Resume** when you’re ready.
+The game pauses when its window loses focus or the controller you’re using
+disconnects. Select **Resume** when you’re ready. The snake waits a moment, or
+until you steer.
 
 ## Options
 
-Adjust overall effects volume or mix movement, food pickups, collisions, and
+Open Options from the main menu or while paused. Adjust overall effects volume or mix movement, food pickups, collisions, and
 menu sounds separately. Set a cue to 0% to silence it, or turn **Sound** off to
 mute the game. Options also lets you switch to fullscreen or hide the grid.
 **Alt+Enter** toggles fullscreen from any screen.

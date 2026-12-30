@@ -97,35 +97,41 @@ theme_type_variation = &"QuietButton"
 text = "Choose a layout"
 alignment = 0
 
-[node name="SecondaryActions" type="GridContainer" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions"]
+[node name="SecondaryActions" type="VBoxContainer" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/h_separation = 8
-theme_override_constants/v_separation = 8
-columns = 2
+theme_override_constants/separation = 8
 
-[node name="ScoresButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions/SecondaryActions" unique_id=1041650606]
+[node name="ScoresAndOptions" type="BoxContainer" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions/SecondaryActions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ScoresButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions/SecondaryActions/ScoresAndOptions" unique_id=1041650606]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "High Scores"
 
-[node name="OptionsButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions/SecondaryActions" unique_id=726941253]
+[node name="OptionsButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions/SecondaryActions/ScoresAndOptions" unique_id=726941253]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Options"
 
-[node name="CreditsButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions/SecondaryActions" unique_id=671159671]
+[node name="CreditsAndQuit" type="BoxContainer" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions/SecondaryActions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CreditsButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions/SecondaryActions/CreditsAndQuit" unique_id=671159671]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Credits"
 
-[node name="QuitButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions/SecondaryActions" unique_id=37271308]
+[node name="QuitButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions/SecondaryActions/CreditsAndQuit" unique_id=37271308]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2

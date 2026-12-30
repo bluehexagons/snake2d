@@ -5,6 +5,10 @@ extends Control
 
 enum InputDevice { MOUSE, KEYBOARD, TOUCH, CONTROLLER }
 
+const WINDOW_TITLE := "A Simple Snake Game"
+## Shows how the round ended before the results cover the board. Keys and taps
+## meant for the round land here instead of on a results button.
+const RESULTS_DELAY := 0.5
 const PAUSE_SCRIM_ALPHA := 0.86
 const RESULT_SCRIM_ALPHA := 0.50
 
@@ -14,6 +18,7 @@ var using_mouse: bool:
 		return _input_device == InputDevice.MOUSE
 var _game_size_pixels := Vector2i.ZERO
 var _quitting := false
+var _results_delay: Tween
 var _previous_low_processor_mode := false
 var _previous_max_fps := 0
 
@@ -61,12 +66,15 @@ func _ready() -> void:
 
 	assert(game_rules != null, "Main requires a GameRules resource.")
 	_game_size_pixels = game_rules.board_size_pixels()
+	# The project name also names the save folder, so it stays as it is.
+	get_window().title = WINDOW_TITLE
 
 	game_session.configure(gameplay, high_score_store)
 	# Alt-Tab/minimize must not advance a round the player cannot control.
 	# Focus returning leaves the pause menu up for an explicit resume.
 	get_window().focus_exited.connect(game_session.pause_round)
 	get_window().close_requested.connect(_quit_game)
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	gameplay.configure(game_rules, audio_service)
 	gameplay.first_direction_accepted.connect(_on_first_direction_accepted)
 	gameplay_grid.configure(game_rules)
@@ -110,17 +118,18 @@ func _ready() -> void:
 	main_menu.start_requested.connect(_on_mode_chosen)
 	main_menu.layouts_requested.connect(_on_layouts_pressed)
 	layout_menu.play_requested.connect(_start_obstacles)
-	layout_menu.layouts_closed.connect(_close_main_submenu)
+	layout_menu.layouts_closed.connect(_close_submenu)
 	main_menu.scores_requested.connect(_on_scores_pressed)
 	main_menu.options_requested.connect(_on_options_pressed)
 	main_menu.credits_requested.connect(_on_credits_pressed)
 	main_menu.quit_requested.connect(_quit_game)
-	options_menu.options_closed.connect(_close_main_submenu)
+	options_menu.options_closed.connect(_close_submenu)
 	options_menu.reset_scores_requested.connect(reset_high_scores)
 	options_menu.volume_preview_requested.connect(audio_service.preview_volume)
-	credits_screen.credits_screen_closed.connect(_close_main_submenu)
-	high_scores_menu.high_scores_closed.connect(_close_main_submenu)
+	credits_screen.credits_screen_closed.connect(_close_submenu)
+	high_scores_menu.high_scores_closed.connect(_close_submenu)
 	pause_menu.resume_requested.connect(_on_resume_pressed)
+	pause_menu.options_requested.connect(_on_options_pressed)
 	pause_menu.menu_requested.connect(_on_quit_to_menu_pressed)
 	gameplay_pause_button.pressed.connect(game_session.pause_round)
 	game_over_panel.restart_requested.connect(_on_restart_pressed)
@@ -174,10 +183,17 @@ func _input(event: InputEvent) -> void:
 
 	# Space is also a menu Select binding. During a round, handle Pause
 	# before the focused button can react to the same key.
-	if game_session.is_round_active() and event.is_action(&"pause"):
+	var screen := ui_state_manager.current_state
+	if (
+		screen in [UIStateManager.UIState.GAMEPLAY, UIStateManager.UIState.PAUSED]
+		and event.is_action(&"pause")
+	):
 		get_viewport().set_input_as_handled()
 		if event.is_action_pressed(&"pause"):
 			game_session.toggle_pause()
+	elif screen == UIStateManager.UIState.GAME_OVER and event.is_echo():
+		# A key held since the round must not move the selection.
+		get_viewport().set_input_as_handled()
 
 func _update_input_hints() -> void:
 	var select_hint := "Enter  Select"
@@ -254,7 +270,14 @@ func _update_render_policy() -> void:
 				max_fps = mini(_previous_max_fps, max_fps)
 		Engine.max_fps = max_fps
 
+func _on_joy_connection_changed(_device: int, connected: bool) -> void:
+	if not connected and _input_device == InputDevice.CONTROLLER:
+		game_session.pause_round()
+
 func _on_session_state_changed(old_state: GameSession.State, new_state: GameSession.State) -> void:
+	if _results_delay != null:
+		_results_delay.kill()
+		_results_delay = null
 	_update_render_policy()
 	snake_input_adapter.set_enabled(new_state == GameSession.State.PLAYING)
 	match new_state:
@@ -262,7 +285,9 @@ func _on_session_state_changed(old_state: GameSession.State, new_state: GameSess
 			_retry_failed_saves()
 			ui_state_manager.change_state(UIStateManager.UIState.MAIN_MENU)
 		GameSession.State.PLAYING:
-			if old_state != GameSession.State.PAUSED:
+			if old_state == GameSession.State.PAUSED:
+				gameplay.hold_after_pause()
+			else:
 				camera_node.reset_camera()
 			ui_state_manager.change_state(UIStateManager.UIState.GAMEPLAY)
 		GameSession.State.PAUSED:
@@ -274,9 +299,19 @@ func _on_session_state_changed(old_state: GameSession.State, new_state: GameSess
 				gameplay.get_round_result(),
 				game_session.current_mode,
 				game_session.new_personal_best,
+				game_session.get_best_score(),
 				game_session.current_world_seed
 			)
-			ui_state_manager.change_state(UIStateManager.UIState.GAME_OVER)
+			if ui_state_manager.current_state == UIStateManager.UIState.GAMEPLAY:
+				_results_delay = create_tween()
+				_results_delay.tween_interval(RESULTS_DELAY)
+				_results_delay.tween_callback(_show_results)
+			else:
+				# A board with no room for food ends before it is ever shown.
+				_show_results()
+
+func _show_results() -> void:
+	ui_state_manager.change_state(UIStateManager.UIState.GAME_OVER)
 
 func _publish_screen() -> void:
 	# A canvas has no elements to inspect. Browser checks read the screen here.
@@ -284,7 +319,7 @@ func _publish_screen() -> void:
 		var page = JavaScriptBridge.get_interface("document").documentElement
 		page.dataset.snakeScreen = ui_state_manager.get_state_name()
 
-func _on_ui_state_changed(old_state: int, new_state: int) -> void:
+func _on_ui_state_changed(_old_state: int, new_state: int) -> void:
 	_publish_screen()
 	ui_layer.set_gameplay_pause_visible(new_state == UIStateManager.UIState.GAMEPLAY)
 	save_notice.set_in_menu(new_state != UIStateManager.UIState.GAMEPLAY)
@@ -303,6 +338,7 @@ func _on_ui_state_changed(old_state: int, new_state: int) -> void:
 		ui_state_manager.UIState.PAUSED:
 			ui_background.color.a = PAUSE_SCRIM_ALPHA
 			ui_background.visible = true
+			gameplay_hud.visible = true
 			_update_cursor_visibility()
 		ui_state_manager.UIState.GAME_OVER:
 			gameplay_hud.visible = false
@@ -311,8 +347,8 @@ func _on_ui_state_changed(old_state: int, new_state: int) -> void:
 			ui_background.visible = true
 			_update_cursor_visibility()
 		_:
-			if old_state == ui_state_manager.UIState.GAMEPLAY:
-				ui_background.visible = true
+			# Options can open over a paused round, where it needs the HUD's space.
+			gameplay_hud.visible = false
 
 func is_round_active() -> bool:
 	return game_session.is_round_active()
@@ -357,17 +393,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel"):
 		return
 
-	match game_session.state:
-		GameSession.State.PLAYING:
+	match ui_state_manager.current_state:
+		UIStateManager.UIState.MAIN_MENU:
+			return
+		UIStateManager.UIState.GAMEPLAY:
 			game_session.pause_round()
-		GameSession.State.PAUSED:
+		UIStateManager.UIState.PAUSED:
 			game_session.resume_round()
-		GameSession.State.GAME_OVER:
+		UIStateManager.UIState.GAME_OVER:
 			game_session.return_to_menu()
-		GameSession.State.MAIN_MENU:
-			if ui_state_manager.current_state == UIStateManager.UIState.MAIN_MENU:
-				return
-			_close_main_submenu()
+		_:
+			_close_submenu()
 
 	get_viewport().set_input_as_handled()
 
@@ -389,7 +425,11 @@ func _quit_game() -> void:
 	if _quitting:
 		return
 	_quitting = true
-	_retry_failed_saves()
+	if game_session.is_round_active():
+		# Closing the window ends the round like End Run, so its score counts.
+		game_session.return_to_menu()
+	else:
+		_retry_failed_saves()
 	await audio_service.drain_for_quit()
 	get_tree().quit()
 
@@ -406,7 +446,10 @@ func _on_restart_pressed() -> void:
 func _on_new_layout_pressed() -> void:
 	_start_obstacles(WorldSeed.roll(game_session.current_world_seed))
 
-func _close_main_submenu() -> void:
+func _close_submenu() -> void:
+	if game_session.is_round_paused():
+		ui_state_manager.change_state(UIStateManager.UIState.PAUSED, pause_menu.options_button)
+		return
 	var opener: Control
 	match ui_state_manager.current_state:
 		UIStateManager.UIState.LAYOUTS:

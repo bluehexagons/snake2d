@@ -119,6 +119,8 @@ func _initialize() -> void:
 	game_session.end_round(1)
 	check.expect_equal(game_session.state, GameSession.State.MAIN_MENU, "a listener's menu transition is not overwritten")
 
+	_expect_early_exit_keeps_the_score(game_session, gameplay, high_score_store)
+
 	var replacement := FakeGameplay.new()
 	game_session.configure(replacement, high_score_store)
 	game_session.start_new_round()
@@ -129,3 +131,28 @@ func _initialize() -> void:
 	gameplay.free()
 	high_score_store.free()
 	check.finish(self, "Game session test")
+
+func _expect_early_exit_keeps_the_score(
+	game_session: GameSession, gameplay: FakeGameplay, high_score_store: FakeHighScoreStore
+) -> void:
+	game_session.clear_high_scores()
+	var saves := high_score_store.save_count
+	var updates: Array[Array] = []
+	var on_update := func(mode: GameMode.Value, scores: Array[int]) -> void: updates.append([mode, scores])
+	game_session.high_scores_updated.connect(on_update)
+	game_session.start_new_round(GameMode.Value.PITFALL)
+	gameplay.score_updated.emit(40)
+	game_session.pause_round()
+	game_session.return_to_menu()
+	check.expect_equal(high_score_store.stored_tables.pitfall, [40], "ending a run early saves its score")
+	check.expect_equal(updates, [[GameMode.Value.PITFALL, [40]]], "the menu hears about the new score")
+	check.expect_equal(game_session.current_score, 0, "the menu starts from a clean score")
+
+	game_session.start_new_round(GameMode.Value.PITFALL)
+	game_session.return_to_menu()
+	check.expect_equal(high_score_store.save_count, saves + 1, "leaving before the first meal records nothing")
+	game_session.start_new_round(GameMode.Value.PITFALL)
+	gameplay.game_over.emit(50)
+	game_session.return_to_menu()
+	check.expect_equal(high_score_store.stored_tables.pitfall, [50, 40], "leaving the results does not record the round again")
+	game_session.high_scores_updated.disconnect(on_update)

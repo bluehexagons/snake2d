@@ -49,7 +49,7 @@ func _run() -> void:
 				main.ui_state_manager.change_state(state)
 				var menu := main.ui_state_manager.ui_elements[state] as ScrollContainer
 				if menu is GameOverPanel:
-					menu.show_result(20, SnakeGame.StepResult.FILLED_BOARD, GameMode.Value.OBSTACLES, true, 999999999)
+					menu.show_result(20, SnakeGame.StepResult.FILLED_BOARD, GameMode.Value.OBSTACLES, true, 20, 999999999)
 				for frame in 5:
 					await process_frame
 				if menu is GameOverPanel and dimensions == Vector2i(1280, 720):

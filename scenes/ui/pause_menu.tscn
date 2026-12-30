@@ -67,15 +67,23 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(200, 44)
 layout_mode = 2
 focus_neighbor_top = NodePath("../QuitButton")
-focus_neighbor_bottom = NodePath("../QuitButton")
+focus_neighbor_bottom = NodePath("../OptionsButton")
 theme_type_variation = &"PrimaryButton"
 text = "Resume"
+
+[node name="OptionsButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 44)
+layout_mode = 2
+focus_neighbor_top = NodePath("../ResumeButton")
+focus_neighbor_bottom = NodePath("../QuitButton")
+text = "Options"
 
 [node name="QuitButton" type="Button" parent="Content/PanelContainer/MarginContainer/MenuLayout/Actions" unique_id=2047791310]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(200, 44)
 layout_mode = 2
-focus_neighbor_top = NodePath("../ResumeButton")
+focus_neighbor_top = NodePath("../OptionsButton")
 focus_neighbor_bottom = NodePath("../ResumeButton")
 theme_type_variation = &"DangerButton"
 text = "End Run"

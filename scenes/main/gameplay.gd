@@ -18,6 +18,7 @@ const ObstacleViewScene := preload("res://scenes/obstacle/obstacle.tscn")
 const BODY_MID_COLOR := Color(0.075, 0.72, 0.16, 1)
 const TAIL_END_COLOR := Color(0.10, 0.61, 0.18, 1)
 const COLLISION_COLOR := Color(1.0, 0.63, 0.30)
+const RESUME_HOLD_SECONDS := 0.6
 
 var model: SnakeGame
 var snake: SnakeView
@@ -33,6 +34,7 @@ var tail_retraction_direction := Vector2i.ZERO
 
 var time_since_tick := 0.0
 
+var _hold_seconds := 0.0
 var _rules: GameRules
 var _audio_service: AudioService
 var _model_random := RandomNumberGenerator.new()
@@ -82,12 +84,16 @@ func start_game(
 	if not model.game_over:
 		_show_food(model.food_cell)
 	time_since_tick = 0.0
+	_hold_seconds = 0.0
 	score_updated.emit(model.score)
 	if model.game_over:
 		_finish_round()
 
 func _physics_process(delta: float) -> void:
 	if model == null or model.game_over or model.snake.waiting_for_input:
+		return
+	if _hold_seconds > 0.0:
+		_hold_seconds -= delta
 		return
 
 	time_since_tick += delta
@@ -161,9 +167,14 @@ func advance_one_tick_and_snap() -> SnakeGame.StepResult:
 	time_since_tick = 0.0
 	return result
 
+## Keeps the snake still for a moment after a pause. Steering starts it at once.
+func hold_after_pause() -> void:
+	_hold_seconds = RESUME_HOLD_SECONDS
+
 func request_direction(direction: Vector2i) -> bool:
 	if model == null or model.game_over:
 		return false
+	_hold_seconds = 0.0
 	var waiting_for_input := model.snake.waiting_for_input
 	var accepted := model.request_direction(direction)
 	if accepted:

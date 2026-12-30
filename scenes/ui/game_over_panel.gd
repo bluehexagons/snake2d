@@ -5,6 +5,8 @@ signal restart_requested
 signal new_layout_requested
 signal menu_requested
 
+const NEW_BEST_COLOR := Color("#71ffc3")
+
 @onready var title_label: Label = %GameOverLabel
 @onready var score_label: Label = %FinalScoreLabel
 @onready var cause_label: Label = %CollisionCauseLabel
@@ -20,7 +22,8 @@ func _ready() -> void:
 	menu_button.pressed.connect(menu_requested.emit)
 
 func show_result(
-	final_score: int, result: SnakeGame.StepResult, mode: GameMode.Value, new_best: bool, world_seed: int
+	final_score: int, result: SnakeGame.StepResult, mode: GameMode.Value,
+	new_best: bool, best_score: int, world_seed: int
 ) -> void:
 	title_label.text = "Board Complete" if result == SnakeGame.StepResult.FILLED_BOARD else "Game Over"
 	score_label.text = "Final Score: %d" % final_score
@@ -34,7 +37,12 @@ func show_result(
 			cause = "Fell into a pit" if mode == GameMode.Value.PITFALL else "Hit an obstacle"
 	cause_label.text = cause
 	cause_label.visible = not cause.is_empty()
-	personal_best_label.visible = new_best
+	personal_best_label.visible = best_score > 0
+	personal_best_label.text = "New personal best" if new_best else "Best %d" % best_score
+	if new_best:
+		personal_best_label.add_theme_color_override("font_color", NEW_BEST_COLOR)
+	else:
+		personal_best_label.remove_theme_color_override("font_color")
 	var seeded := mode == GameMode.Value.OBSTACLES
 	round_details_label.text = GameMode.round_label(mode, world_seed)
 	new_layout_button.visible = seeded

@@ -14,7 +14,7 @@ enum StepResult {
 	NOT_RUNNING,
 }
 
-enum CellVisit { UNVISITED, BLOCKED, REACHABLE }
+enum CellVisit { UNVISITED, BLOCKED, REACHABLE, DEAD_END }
 
 var rules: GameRules
 var board: GridBoard
@@ -220,12 +220,35 @@ func _reachable_food_candidates(candidates: Array[Vector2i]) -> Array[Vector2i]:
 				visits[next] = CellVisit.REACHABLE
 				frontier.append(next)
 
+	_mark_dead_ends(visits, frontier, neighbor_offsets)
+
 	# Keep the board's original column order for deterministic random selection.
-	var reachable: Array[Vector2i] = []
+	var open_cells: Array[Vector2i] = []
+	var dead_ends: Array[Vector2i] = []
 	for cell in candidates:
-		if visits[_padded_cell_index(cell, stride)] == CellVisit.REACHABLE:
-			reachable.append(cell)
-	return reachable
+		match visits[_padded_cell_index(cell, stride)]:
+			CellVisit.REACHABLE:
+				open_cells.append(cell)
+			CellVisit.DEAD_END:
+				dead_ends.append(cell)
+	# Once only dead ends are left, eating there is still worth the last points.
+	return dead_ends if open_cells.is_empty() else open_cells
+
+## A snake cannot turn around, so food in a cell with one way in would end the round.
+func _mark_dead_ends(visits: PackedByteArray, reached: Array[int], neighbor_offsets: Array[int]) -> void:
+	var pending := reached.duplicate()
+	while not pending.is_empty():
+		var cell: int = pending.pop_back()
+		if visits[cell] != CellVisit.REACHABLE:
+			continue
+		var ways_in: Array[int] = []
+		for offset in neighbor_offsets:
+			if visits[cell + offset] == CellVisit.REACHABLE:
+				ways_in.append(cell + offset)
+		if ways_in.size() < 2:
+			visits[cell] = CellVisit.DEAD_END
+			# Closing this cell can leave its neighbor with only one way in.
+			pending.append_array(ways_in)
 
 func _padded_cell_index(cell: Vector2i, stride: int) -> int:
 	return (cell.x + 1) * stride + cell.y + 1

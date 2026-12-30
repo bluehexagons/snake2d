@@ -57,11 +57,15 @@ func _run() -> void:
 	_expect_board_completion()
 	_expect_board_complete_at_start()
 	_expect_pitfall_hud_and_results()
-	_expect_obstacle_replay()
+	await _expect_obstacle_replay()
+	await _expect_results_ignore_late_input()
 	_expect_submenu_focus()
 	_expect_current_high_scores()
 	_expect_pause_shortcuts()
+	_expect_options_during_a_round()
+	_expect_controller_loss_pauses()
 	_expect_first_move_timing()
+	_expect_hold_after_pause()
 	_expect_idle_render_policy()
 	_expect_gameplay_fps_limit()
 	await _expect_buffered_keyboard_turns()
@@ -134,7 +138,10 @@ func _expect_pitfall_hud_and_results() -> void:
 	gameplay.model.obstacle_cells.append(gameplay.model.snake.next_head_cell())
 	gameplay.advance_one_tick()
 	check.expect_equal(main.game_over_panel.cause_label.text, "Fell into a pit", "Pitfall identifies its hazard")
-	check.expect_true(main.game_over_panel.personal_best_label.visible, "the results show a new best for the mode")
+	check.expect_equal(main.game_over_panel.personal_best_label.text, "New personal best", "the results show a new best for the mode")
+	main.start_new_round()
+	main.game_session.end_round(0)
+	check.expect_equal(main.game_over_panel.personal_best_label.text, "Best 20", "a lower score shows the one to beat")
 	main.free()
 
 func _expect_obstacle_replay() -> void:
@@ -143,6 +150,7 @@ func _expect_obstacle_replay() -> void:
 	main.game_session.start_new_round(GameMode.Value.OBSTACLES, 424242)
 	var walls := main.gameplay.model.obstacle_cells.duplicate()
 	main.game_session.end_round(0)
+	await _wait_for_results()
 	check.expect_false(main.gameplay_hud.visible, "the results replace the gameplay HUD")
 	check.expect_true(results.round_details_label.text.contains("424242"), "results identify the layout behind Retry")
 	check.expect_equal(results.restart_button.text, "Retry Layout", "the seeded replay action names what it keeps")
@@ -167,6 +175,71 @@ func _expect_obstacle_replay() -> void:
 	main.main_menu.classic_button.pressed.emit()
 	main.game_session.pause_round()
 	check.expect_false(main.pause_menu.round_details_label.visible, "modes without a seed pause without one")
+	main.free()
+
+func _wait_for_results() -> void:
+	await create_timer(Main.RESULTS_DELAY + 0.1).timeout
+
+func _expect_results_ignore_late_input() -> void:
+	var main := _create_main()
+	main.start_new_round()
+	main.gameplay.request_direction(Vector2i.RIGHT)
+	while main.game_session.state == GameSession.State.PLAYING:
+		main.gameplay.advance_one_tick()
+	check.expect_true(main.gameplay_hud.visible and main.game_world.visible, "the crash stays in view before the results")
+	for key in [KEY_DOWN, KEY_SPACE, KEY_ENTER, KEY_ESCAPE]:
+		_push_key(key)
+	check.expect_equal(main.game_session.state, GameSession.State.GAME_OVER, "keys meant for the round cannot skip the results")
+	await _wait_for_results()
+	var results := main.game_over_panel
+	check.expect_equal(main.get_current_ui_state(), UIStateManager.UIState.GAME_OVER, "the results follow the crash")
+	check.expect_equal(root.gui_get_focus_owner(), results.restart_button, "the results open on Play Again")
+	_push_echo(KEY_DOWN)
+	check.expect_equal(root.gui_get_focus_owner(), results.restart_button, "a key held since the crash leaves the selection alone")
+	_push_key(KEY_DOWN)
+	check.expect_equal(root.gui_get_focus_owner(), results.menu_button, "a fresh press moves the selection")
+	results.restart_button.pressed.emit()
+	main.game_session.end_round(0)
+	main.game_session.return_to_menu()
+	await _wait_for_results()
+	check.expect_equal(main.get_current_ui_state(), UIStateManager.UIState.MAIN_MENU, "leaving first cancels the results")
+	main.free()
+
+func _expect_options_during_a_round() -> void:
+	var main := _create_main()
+	main.start_new_round()
+	main.game_session.pause_round()
+	main.pause_menu.options_button.pressed.emit()
+	check.expect_equal(main.get_current_ui_state(), UIStateManager.UIState.OPTIONS_MENU, "a paused round can open Options")
+	check.expect_false(main.gameplay_hud.visible, "Options gets the HUD's space")
+	_push_key(KEY_P)
+	root.focus_exited.emit()
+	check.expect_equal(main.game_session.state, GameSession.State.PAUSED, "the pause key cannot resume behind Options")
+	var grid_shown := main.gameplay_grid.visible
+	main.options_menu.grid_button.grab_focus()
+	_push_key(KEY_SPACE)
+	check.expect_true(main.gameplay_grid.visible != grid_shown, "Space still selects in Options")
+	_push_key(KEY_ESCAPE)
+	check.expect_equal(main.get_current_ui_state(), UIStateManager.UIState.PAUSED, "Escape returns to the paused round")
+	check.expect_equal(root.gui_get_focus_owner(), main.pause_menu.options_button, "the pause menu keeps its place")
+	check.expect_true(main.gameplay_hud.visible, "the HUD returns with the pause menu")
+	main.pause_menu.options_button.pressed.emit()
+	main.options_menu.back_button.pressed.emit()
+	_push_key(KEY_ESCAPE)
+	check.expect_equal(main.game_session.state, GameSession.State.PLAYING, "Escape then resumes the round")
+	main.free()
+
+func _expect_controller_loss_pauses() -> void:
+	var main := _create_main()
+	main.start_new_round()
+	_push_key(KEY_UP)
+	Input.joy_connection_changed.emit(7, false)
+	check.expect_equal(main.game_session.state, GameSession.State.PLAYING, "an unused controller can disconnect mid-round")
+	_push_stick(JOY_AXIS_LEFT_X, 0.95)
+	Input.joy_connection_changed.emit(7, true)
+	check.expect_equal(main.game_session.state, GameSession.State.PLAYING, "connecting a controller changes nothing")
+	Input.joy_connection_changed.emit(7, false)
+	check.expect_equal(main.game_session.state, GameSession.State.PAUSED, "losing the controller in use pauses the round")
 	main.free()
 
 func _expect_submenu_focus() -> void:
@@ -224,24 +297,21 @@ func _expect_pause_shortcuts() -> void:
 	check.expect_equal(main.game_session.state, GameSession.State.PLAYING, "the controller prompt resumes the round")
 	_push_key(KEY_SPACE)
 	_push_key(KEY_DOWN)
-	check.expect_equal(root.gui_get_focus_owner(), main.pause_menu.menu_button, "Down focuses End Run")
+	check.expect_equal(root.gui_get_focus_owner(), main.pause_menu.options_button, "Down focuses Options")
+	_push_key(KEY_DOWN)
+	check.expect_equal(root.gui_get_focus_owner(), main.pause_menu.menu_button, "Down again focuses End Run")
 	var end_run_presses: Array[bool] = []
 	main.pause_menu.menu_button.button_down.connect(func() -> void: end_run_presses.append(true))
 	_push_key(KEY_SPACE)
 	check.expect_equal(main.game_session.state, GameSession.State.PLAYING, "Space resumes even when End Run has focus")
 	check.expect_true(end_run_presses.is_empty(), "Space never presses End Run while resuming")
 	_push_key(KEY_SPACE)
-	var repeat := InputEventKey.new()
-	repeat.physical_keycode = KEY_SPACE
-	repeat.keycode = KEY_SPACE
-	repeat.pressed = true
-	repeat.echo = true
-	root.push_input(repeat, true)
+	_push_echo(KEY_SPACE)
 	check.expect_equal(main.game_session.state, GameSession.State.PAUSED, "holding Space does not toggle pause again")
 	_push_key(KEY_P)
 	check.expect_equal(main.game_session.state, GameSession.State.PLAYING, "P resumes the round")
 	_push_key(KEY_P)
-	_push_key(KEY_DOWN)
+	_push_key(KEY_UP)
 	_push_key(KEY_ENTER)
 	check.expect_equal(main.game_session.state, GameSession.State.MAIN_MENU, "Enter can still select End Run")
 	main.main_menu.options_button.grab_focus()
@@ -264,6 +334,29 @@ func _expect_first_move_timing() -> void:
 	check.expect_equal(gameplay.model.snake.body[0], spawn + Vector2i.RIGHT, "the first physics frame after input moves the snake")
 	gameplay._physics_process(tick_duration / 2.0)
 	check.expect_equal(gameplay.model.tick_count, 1, "the second move waits for the normal tick interval")
+	main.free()
+
+func _expect_hold_after_pause() -> void:
+	var main := _create_main()
+	main.start_new_round()
+	var gameplay := main.gameplay
+	gameplay.model.food_cell = Vector2i.ZERO
+	gameplay.request_direction(Vector2i.RIGHT)
+	gameplay.advance_one_tick()
+	gameplay.time_since_tick = 0.0
+	var tick := gameplay.model.current_tick_seconds()
+	main.game_session.pause_round()
+	main.game_session.resume_round()
+	gameplay._physics_process(Gameplay.RESUME_HOLD_SECONDS - 0.05)
+	check.expect_equal(gameplay.model.tick_count, 1, "resuming holds the snake for a moment")
+	gameplay._physics_process(0.06)
+	gameplay._physics_process(tick)
+	check.expect_equal(gameplay.model.tick_count, 2, "the snake then moves on its own")
+	main.game_session.pause_round()
+	main.game_session.resume_round()
+	_push_key(KEY_RIGHT)
+	gameplay._physics_process(tick)
+	check.expect_equal(gameplay.model.tick_count, 3, "steering ends the hold, even straight ahead")
 	main.free()
 
 func _expect_idle_render_policy() -> void:
@@ -359,6 +452,14 @@ func _push_key(code: Key) -> void:
 	key = key.duplicate() as InputEventKey
 	key.pressed = false
 	root.push_input(key, true)
+
+func _push_echo(code: Key) -> void:
+	var repeat := InputEventKey.new()
+	repeat.physical_keycode = code
+	repeat.keycode = code
+	repeat.pressed = true
+	repeat.echo = true
+	root.push_input(repeat, true)
 
 func _expect_stick_turns() -> void:
 	var main := _create_main()

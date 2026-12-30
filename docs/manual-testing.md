@@ -12,6 +12,10 @@ Headless tests verify rules and scene behavior, but cannot establish real-device
 | Layout seeds | Open Choose a layout, shuffle, type a seed, paste text such as "Seed 48213", and paste an oversized number | The preview follows each change. Only digits stay, up to nine, and Play starts the previewed walls. |
 | Web touch seed entry | On a phone, open Choose a layout, tap the Seed field, replace the seed, dismiss the keyboard and play | The numeric keyboard opens and the round builds the previewed walls. The pause menu shows the seed. |
 | Fast menu changes | Open Options and immediately go back; press Start then immediately move or pause | Fading panels cannot take focus, activate buttons, or swallow gameplay input |
+| Crash and results | Crash while still pressing keys, tapping or holding a direction | The crash stays in view for half a second, then the results open with the replay button selected |
+| Pause and resume | Pause a fast round, change a setting in Options, go back and resume. Resume again by steering | The snake waits about half a second, or moves as soon as you steer |
+| Leaving early | Score, then choose End Run. Score again and close the window mid-round | Both scores appear in High Scores |
+| Controller disconnect | Turn off the controller during a round played with it | The round pauses |
 | High Scores | Open a long score table, focus the list, scroll with keyboard or controller, and switch modes | Focus is visible on the list. Up and Down scroll it, Left and Right return to the mode selector or Back, and the mode picker leaves the list alone. Each table opens at rank one. |
 | Native touch | Tap, swipe, cancel a touch, add a second finger, pause/resume mid-gesture | One direction per gesture; no duplicate emulated mouse turn; old gestures are cleared |
 | Web pointer | Switch between touch and mouse, drag outside the canvas and release, return to the game | No stuck drag or duplicate turn; direction matches the visible snake |
@@ -400,3 +404,23 @@ Godot 4.8 stable on Debian 13, revision `334d807`:
   screen reporting, so only its startup was checked live.
 - Still unverified: a physical controller or phone, Firefox and Safari, and the
   release workflow running from a real tag.
+
+## Player experience review — 2026-12-30
+
+Godot 4.8 stable on Debian 13, with the changes accompanying this record:
+
+- All source suites, the composed-scene smoke and the Bash tooling tests passed.
+  The packaged Web build passed the Chrome check, which now opens Options from
+  the pause menu.
+- Before the change, simulated 90-meal Pitfall rounds put food in a dead end in
+  42 of 200 runs, and 85 of 1,500 Obstacles layouts contained one. Afterward no
+  Pitfall run did. Choosing a food cell takes under 1 ms per meal.
+- Before the change, Space, Escape or a click right after a crash left the
+  results. Afterward none did. On an emulated phone in Chrome, steady tapping
+  through two crashes left the results open.
+- A separate process closed its window mid-round with 40 points, and the next
+  one read that score from disk.
+- Captures of the pause, Options, crash, results and score screens were reviewed
+  at four window sizes, and the main menu with and without Quit at three.
+- Still unverified: a physical controller disconnecting, real phones, and how
+  the pause after resuming feels at top speed to different players.

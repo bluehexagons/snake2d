@@ -198,6 +198,9 @@ async function play(pageUrl, gameUrl, { allowStartupOnly }) {
 		await press('Enter', 'GAMEPLAY', 'Playing again');
 		await press('p', 'PAUSED', 'Pausing');
 		await press('ArrowDown');
+		await press('Enter', 'OPTIONS_MENU', 'Opening Options from the pause menu');
+		await press('Escape', 'PAUSED', 'Going back');
+		await press('ArrowDown');
 		await press('Enter', 'MAIN_MENU', 'Ending the run');
 		await press('ArrowRight');
 		await press('ArrowDown');

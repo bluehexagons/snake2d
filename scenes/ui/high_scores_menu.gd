@@ -3,7 +3,10 @@ extends ScrollContainer
 
 signal high_scores_closed
 
+const SCROLL_BAR_GAP := 12
+
 @onready var scores_list: VBoxContainer = %ScoresList
+@onready var _scores_margin: MarginContainer = %ScoresMargin
 @onready var back_button: Button = %BackButton
 @onready var scroll_container: ScrollContainer = %ScrollContainer
 @onready var mode_selector: OptionButton = %ModeSelector
@@ -16,6 +19,11 @@ func _ready() -> void:
 		mode_selector.add_item(GameMode.display_name(mode), mode)
 	mode_selector.item_selected.connect(_on_mode_selected)
 	scroll_container.gui_input.connect(_on_score_list_input)
+	scroll_container.get_v_scroll_bar().visibility_changed.connect(_update_scroll_bar_gap)
+
+func _update_scroll_bar_gap() -> void:
+	var gap := SCROLL_BAR_GAP if scroll_container.get_v_scroll_bar().visible else 0
+	_scores_margin.add_theme_constant_override("margin_right", gap)
 
 func _on_score_list_input(event: InputEvent) -> void:
 	var down := event.is_action_pressed(&"ui_down", true, true)

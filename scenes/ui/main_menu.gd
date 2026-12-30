@@ -17,7 +17,7 @@ signal quit_requested
 @onready var credits_button: Button = %CreditsButton
 @onready var quit_button: Button = %QuitButton
 @onready var _menu_layout: ResponsiveMenuLayout = $Content/PanelContainer/MarginContainer/MenuLayout
-@onready var _secondary_actions: GridContainer = %SecondaryActions
+@onready var _secondary_actions: VBoxContainer = %SecondaryActions
 
 func _ready() -> void:
 	for button: ModeButton in [classic_button, pitfall_button, obstacles_button]:
@@ -50,7 +50,9 @@ func get_mode_button(mode: GameMode.Value) -> ModeButton:
 			return classic_button
 
 func _arrange_secondary_actions() -> void:
-	_secondary_actions.columns = 2 if _menu_layout.vertical else 1
+	# Browsers have no Quit button, so Credits fills its row there.
+	for row: BoxContainer in _secondary_actions.get_children():
+		row.vertical = not _menu_layout.vertical
 
 func get_buttons() -> Array[Button]:
 	return [

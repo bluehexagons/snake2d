@@ -83,16 +83,7 @@ func end_round(final_score: int) -> void:
 		return
 
 	current_score = final_score
-
-	if final_score > 0:
-		var previous_scores := get_high_scores(current_mode)
-		new_personal_best = previous_scores.is_empty() or final_score > previous_scores[0]
-		var high_scores := previous_scores.duplicate()
-		high_scores.append(final_score)
-		high_scores = _high_score_store.sanitize_high_scores(high_scores)
-		if high_scores != previous_scores:
-			high_scores_by_mode[GameMode.key(current_mode)] = high_scores
-			_high_score_store.save_high_scores_by_mode(high_scores_by_mode)
+	_record_score()
 
 	# Signals run synchronously. Commit state before notifying observers so a
 	# listener cannot score this round twice or have its menu transition undone.
@@ -102,13 +93,20 @@ func end_round(final_score: int) -> void:
 	high_scores_updated.emit(finished_mode, finished_scores)
 	round_ended.emit(final_score)
 
+## Leaving a round early keeps the score it reached.
 func return_to_menu() -> void:
 	if state == State.MAIN_MENU:
 		return
+	var left_early := is_round_active()
+	if left_early:
+		_record_score()
+	var played_mode := current_mode
 	_gameplay.cleanup()
 	current_score = 0
 	new_personal_best = false
 	_transition_to(State.MAIN_MENU)
+	if left_early:
+		high_scores_updated.emit(played_mode, get_high_scores(played_mode))
 
 func clear_high_scores() -> void:
 	high_scores_by_mode = _high_score_store.empty_score_tables()
@@ -131,6 +129,11 @@ func get_high_scores(mode: GameMode.Value = current_mode) -> Array[int]:
 	copy.assign(scores)
 	return copy
 
+## Returns 0 before the mode has a score.
+func get_best_score(mode: GameMode.Value = current_mode) -> int:
+	var scores := get_high_scores(mode)
+	return 0 if scores.is_empty() else scores[0]
+
 func get_all_high_scores() -> Dictionary:
 	var copy := {}
 	for mode in GameMode.ALL:
@@ -145,6 +148,18 @@ func _on_gameplay_score_updated(new_score: int) -> void:
 		return
 	current_score = new_score
 	score_updated.emit(current_score)
+
+func _record_score() -> void:
+	if current_score <= 0:
+		return
+	var previous_scores := get_high_scores(current_mode)
+	new_personal_best = previous_scores.is_empty() or current_score > previous_scores[0]
+	var high_scores := previous_scores.duplicate()
+	high_scores.append(current_score)
+	high_scores = _high_score_store.sanitize_high_scores(high_scores)
+	if high_scores != previous_scores:
+		high_scores_by_mode[GameMode.key(current_mode)] = high_scores
+		_high_score_store.save_high_scores_by_mode(high_scores_by_mode)
 
 func _transition_to(new_state: State) -> void:
 	if new_state == state:
