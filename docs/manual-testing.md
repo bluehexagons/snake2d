@@ -16,6 +16,7 @@ Headless tests verify rules and scene behavior, but cannot establish real-device
 | Pause and resume | Pause a fast round, change a setting in Options, go back and resume. Resume again by steering | The snake waits about half a second, or moves as soon as you steer |
 | Leaving early | Score, then choose End Run. Score again and close the window mid-round | Both scores appear in High Scores |
 | Closed browser tab | Score in the Web build, switch to another tab, close the game's tab and open it again. Repeat on a phone by leaving the browser | The unfinished round's score is in High Scores |
+| Update from an older release | Score in the previous release's Web build, then open the new build at the same address in the same browser | The old score shows in the menu and in High Scores |
 | Color vision | View a long snake beside food with a color-blindness filter | Food stands out by shape and highlight, and touching body runs stay separate |
 | Controller disconnect | Turn off the controller during a round played with it | The round pauses |
 | High Scores | Open a long score table, focus the list, scroll with keyboard or controller, and switch modes | Focus is visible on the list. Up and Down scroll it, Left and Right return to the mode selector or Back, and the mode picker leaves the list alone. Each table opens at rank one. |
@@ -445,3 +446,22 @@ Godot 4.8 stable on Debian 13, with the changes accompanying this record:
   score saved after the meal was already there.
 - Still unverified: a real phone closing the tab, and feedback from players with
   color blindness.
+
+## Other browsers, touch rounds and updating — 2026-12-30
+
+A Web build of `54bfaf0` on Debian 13, before releasing 1.3.15:
+
+- Every step of the packaged Web check also passed in Firefox 162 and in
+  Playwright's WebKit 27.2 build. These runs swapped the browser in a temporary
+  copy of the check. The release gate itself still plays only in Chrome.
+- A scripted player steered by tapping at phone size. It reached 90 points in
+  WebKit at 390×844 and 130 in Firefox at 844×390, both in unfinished rounds of
+  30 seconds. Pausing and reloading the page kept both scores in High Scores.
+- Swipes also steered and scored in Chrome at both sizes. Chrome drew only about
+  seven frames a second here without a GPU, so those rounds were short.
+- Scores from the published 1.3.14 build appeared in the menu and High Scores
+  after the new build replaced it at the same address, in Chrome and WebKit.
+- WebKit had no audio device here and logged that it could not start one. The
+  game carried on without sound.
+- Still unverified: Safari on Apple hardware, real phones, physical controllers
+  and sound in WebKit.
