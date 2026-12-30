@@ -558,8 +558,10 @@ scripted player from the previous records, average meals per round:
 
 - The player kept 77% to 78% of its open-board meals on Easy, 66% to 68% on Normal,
   53% to 57% on Hard and 41% to 44% on Expert. Each average covers 19 to 106 seeds
-  with 20 rounds each. Large halls still vary the most between seeds, by 6.9 meals
-  (standard deviation) over 22 layouts.
+  with 20 rounds each.
+- Large halls seemed to vary between seeds by 6.9 meals (standard deviation) over 22
+  layouts. That was luck. Over 74 layouts the averages varied by 4.5, and chance
+  alone accounts for 4.8.
 - Before the change, 40% to 50% of Pitfall rounds in a Small or Normal world with ten
   or more pits had a spot with one way out, and 3% of Small rounds had cells sealed
   off. A pit appeared straight ahead within six cells about once in seven Small
@@ -567,12 +569,16 @@ scripted player from the previous records, average meals per round:
 - Pits used to favor the top of the board. The top sixth held 27% to 28% of them and
   the bottom sixth 10% to 13%. They now spread evenly.
 - Placing a pit took at most 1.3 ms for the first 40. On a Large board that is almost
-  full, after about 380 pits, one took 129 ms.
+  full, after about 380 pits, one took 129 ms. None of 19,874 pits in a Small world
+  landed inside the safe distance.
 - Up to 12% of seeds used to give up on their arrangement and scatter walls. In 200
   seeds for each size and difficulty, only 2 of 30 Small Normal Gates seeds still do.
 - The largest empty square in a Large Halls layout went from 22 cells wide to 16.
-- Generating a layout took 1 to 6 ms (median) and 31 ms at most. Before, one in
-  twenty took more than 25 to 40 ms on the Normal board.
+- Generating a layout took 1 to 6 ms (median). The slowest of 18,000 took 38 ms when
+  timed alone. Before, one in twenty took more than 25 to 40 ms on the Normal board.
+- On narrow custom boards such as 40×12, Expert often built no walls. Every tested
+  board from 6×20 to 100×100 now gets some. The fix changed 10 of 18,000 layouts in
+  the three world sizes, by at most four wall cells.
 - All source suites, the composed-scene smoke, the Bash tooling tests and the
   packaged Web check passed. 288 layouts were reviewed as pictures. In Chrome
   emulating a 390×844 phone, a Large Classic and a Small Obstacles round started

@@ -259,8 +259,8 @@ to the board:
 - Wall lengths, the space between walls, the size of rooms and the number of halls
   follow the side. The number of rooms follows the area.
 - Openings keep their width, because the snake does too.
-- Easy and Normal always leave two clear cells. A snake cannot turn around in a
-  passage one cell wide.
+- Easy and Normal leave at least two clear cells in every world size. A snake cannot
+  turn around in a passage one cell wide.
 - Three cells around the start stay free. In a Small world a wall may stand one cell
   closer, but not straight ahead, or no room would fit beside the start.
 
@@ -274,14 +274,17 @@ walls in a row found no place.
 
 No two walls in a layout share an outline, even turned or mirrored, because
 repeated or mirrored walls made different seeds look alike. There are two
-exceptions. Boards much larger than the default need more walls than there are
-shapes, so they may repeat an outline. In Halls, doorways cut the long walls into
-straight pieces, and those may match.
+exceptions. In Halls, doorways cut the long walls into straight pieces, and those
+may match. Custom boards from 1,200 cells up need more walls than there are shapes,
+so they may repeat an outline. The three world sizes are smaller than that.
 
 Every arrangement aims for its level's amount of wall, which keeps two layouts of
 one difficulty comparable. `BoardRoutes` rejects a layout when closing any single
 free cell would cut off part of the board, so there are always two ways out. The
 generator uses only whole numbers, because rounding can differ between devices.
+When an arrangement does not fit after several tries, the generator falls back to
+the level's first one and asks for less wall each time. Even a narrow custom board
+then gets some walls, unless it is too small for any.
 Tests pin the walls of a few seeds because players share them. A change to the
 generator that fails those tests changes shared layouts and belongs in the
 release notes.

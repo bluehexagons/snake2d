@@ -3,7 +3,7 @@ extends SceneTree
 const SEEDS := 60
 const TINY_BOARDS: Array[Vector2i] = [
 	Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 9), Vector2i(10, 2),
-	Vector2i(4, 4), Vector2i(5, 9), Vector2i(8, 8), Vector2i(12, 10),
+	Vector2i(4, 4), Vector2i(5, 9), Vector2i(8, 8), Vector2i(12, 10), Vector2i(12, 30),
 ]
 ## Enough seeds to try every arrangement.
 const TINY_BOARD_SEEDS := 20
@@ -254,6 +254,8 @@ func _small_boards_stay_playable() -> void:
 					"walls stay on a %s board" % size
 				)
 				check.expect_true(walls.size() * 3 < size.x * size.y, "a %s board keeps room to play" % size)
+				if mini(size.x, size.y) >= 8:
+					check.expect_false(walls.is_empty(), "seed %d builds walls on a %s board" % [world_seed, size])
 
 func _walls(world_seed: int, difficulty: ObstacleDifficulty.Value) -> Array[Vector2i]:
 	return _layout(world_seed, difficulty).cells

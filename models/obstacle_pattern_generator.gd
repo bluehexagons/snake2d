@@ -110,6 +110,8 @@ const MAX_WALL_PERCENT := 18
 const SPAWN_CLEARANCE := 3
 const MIN_ROOM_INSIDE := 3
 const MAX_ATTEMPTS := 36
+## From this attempt on, any layout will do.
+const FIRST_FALLBACK := 24
 const ROOM_TRIES := 60
 ## A layout is full once this many loose walls in a row found no place.
 const MAX_MISSES := 24
@@ -183,12 +185,18 @@ func _generate() -> Dictionary:
 	var best: Dictionary[Vector2i, bool] = {}
 	var best_arrangement := _arrangement
 	for attempt in MAX_ATTEMPTS:
-		if attempt == MAX_ATTEMPTS * 2 / 3:
+		if attempt >= FIRST_FALLBACK:
 			# Some seeds and small boards have no space for the arrangement. The first
 			# one in each level fits almost anywhere.
-			_arrangement = _level.arrangements[0]
-			_close_start_and_open_area(100)
-			_set_wall_budget(_level.wall_percent)
+			if attempt == FIRST_FALLBACK:
+				_arrangement = _level.arrangements[0]
+				_close_start_and_open_area(100)
+			# Asking for less each time leaves some wall on even a narrow board.
+			_set_wall_budget(
+				_level.wall_percent * (MAX_ATTEMPTS - attempt) / (MAX_ATTEMPTS - FIRST_FALLBACK)
+			)
+			if not best.is_empty() and best.size() >= _fewest_walls:
+				break
 		elif attempt > 0 and _arrangement in SHAPED_AREAS:
 			# A small board may need more of its area to fit the walls.
 			_close_start_and_open_area(mini(100, _level.area_percent + attempt * 3))
