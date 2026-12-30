@@ -381,3 +381,22 @@ Godot 4.8 stable on CachyOS, revision `05fe319`:
   Alt+Enter each entered and left fullscreen, and the Options label followed.
 - Still unverified: a physical gamepad in another window, audible quality, touch,
   Firefox and Safari.
+
+## Start flow, save messages and Web gate — 2026-12-30
+
+Godot 4.8 stable on Debian 13, revision `334d807`:
+
+- All source suites, the composed-scene smoke and the Bash tooling tests passed.
+  CI built and smoke-tested the Windows package and played the Web archive.
+- Rendered captures of the start flow were reviewed at five window sizes, and
+  of the save message at four. Nothing overlapped or ran off the screen.
+- On a real X desktop, mouse and keyboard chose a layout, typed a seed, played,
+  paused, retried the layout and rolled a new one.
+- Chrome with IndexedDB blocked showed the lost-settings line in Options.
+- The archive check rejected a missing pack, a truncated pack and the v1.3.14
+  archive, which does not report its screen. The live check rejected a site
+  serving different files.
+- GitHub Pages and itch.io both served the v1.3.14 files. That release predates
+  screen reporting, so only its startup was checked live.
+- Still unverified: a physical controller or phone, Firefox and Safari, and the
+  release workflow running from a real tag.
