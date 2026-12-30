@@ -230,14 +230,22 @@ and which shapes and arrangements may appear.
 
 | Difficulty | Clear cells between walls | Shapes | Arrangements |
 | --- | --- | --- | --- |
-| Easy | 3 | Straight walls | Scatter, Rows |
+| Easy | 3 | Straight walls | Scatter, Ring, Band, Clearing |
 | Normal | 2 | Adds elbows | Adds Gates |
-| Hard | 2 | Adds tees, steps and cups | Scatter, Rows, Gates |
-| Expert | 1 | Elbows, tees, steps and cups around the rooms | Rooms, Halls |
+| Hard | 2 | Adds tees, steps and cups | Adds Winding |
+| Expert | 1 | The same as Hard | Rooms, Halls |
+
+An arrangement gives a layout its overall shape. Ring, Band and Clearing keep part
+of the board open. Gates, Winding and Halls start with long walls that have
+openings. No two walls in a layout share an outline, even turned or mirrored,
+because repeated or mirrored walls made different seeds look alike. Boards much
+larger than the default may repeat an outline, since they need more walls than
+there are shapes.
 
 Every arrangement aims for its level's amount of wall, which keeps two layouts of
 one difficulty comparable. The generator rejects a layout when closing any single
-free cell would cut off part of the board, so there are always two ways out.
+free cell would cut off part of the board, so there are always two ways out. It
+uses only whole numbers, because rounding can differ between devices.
 Tests pin the walls of a few seeds because players share them. A change to the
 generator that fails those tests changes shared layouts and belongs in the
 release notes.

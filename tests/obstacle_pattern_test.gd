@@ -11,6 +11,7 @@ func _initialize() -> void:
 	_shared_seeds_keep_their_walls()
 	_every_layout_leaves_two_ways_out()
 	_difficulty_controls_the_amount_of_wall()
+	_no_two_walls_look_alike()
 	_easy_walls_are_straight_and_far_apart()
 	_only_expert_builds_rooms()
 	_small_boards_stay_playable()
@@ -25,7 +26,7 @@ func _layouts_are_repeatable() -> void:
 			if world_seed < 5:
 				check.expect_equal(walls, _walls(world_seed, difficulty), "a seed repeats its walls")
 		check.expect_true(
-			layouts.size() > SEEDS * 3 / 4,
+			layouts.size() > SEEDS * 9 / 10,
 			"%s seeds build different layouts: %d of %d" % [_name(difficulty), layouts.size(), SEEDS]
 		)
 	check.expect_true(
@@ -37,10 +38,10 @@ func _layouts_are_repeatable() -> void:
 ## seed now builds other walls, so mention it in the release notes.
 func _shared_seeds_keep_their_walls() -> void:
 	var expected := {
-		ObstacleDifficulty.Value.EASY: "8e77b5ae5a34b453",
-		ObstacleDifficulty.Value.NORMAL: "b41893bba4c5632b",
-		ObstacleDifficulty.Value.HARD: "d1e9c00fcdb784bf",
-		ObstacleDifficulty.Value.EXPERT: "be6b778e133a1841",
+		ObstacleDifficulty.Value.EASY: "27baa1775fa06069",
+		ObstacleDifficulty.Value.NORMAL: "27dfc737f0aa9822",
+		ObstacleDifficulty.Value.HARD: "929017556acd7691",
+		ObstacleDifficulty.Value.EXPERT: "5eff176973958ddc",
 	}
 	for difficulty: ObstacleDifficulty.Value in expected:
 		var fingerprint := ""
@@ -79,6 +80,33 @@ func _difficulty_controls_the_amount_of_wall() -> void:
 		)
 	for index in range(1, medians.size()):
 		check.expect_true(medians[index] > medians[index - 1], "harder layouts hold more wall: %s" % [medians])
+
+func _no_two_walls_look_alike() -> void:
+	for difficulty in ObstacleDifficulty.ALL:
+		for world_seed in SEEDS:
+			var left := _as_set(_walls(world_seed, difficulty))
+			var seen := {}
+			while not left.is_empty():
+				var wall: Array[Vector2i] = [left.keys()[0]]
+				left.erase(wall[0])
+				for cell in wall:
+					for step in SnakeState.CARDINAL_DIRECTIONS:
+						if left.erase(cell + step):
+							wall.append(cell + step)
+				var shape := _distances_between(wall)
+				check.expect_false(
+					seen.has(shape), "%s seed %d repeats no wall" % [_name(difficulty), world_seed]
+				)
+				seen[shape] = true
+
+## Turning or mirroring a wall keeps the distances between its cells.
+func _distances_between(wall: Array[Vector2i]) -> Array[int]:
+	var distances: Array[int] = []
+	for first in wall:
+		for second in wall:
+			distances.append(first.distance_squared_to(second))
+	distances.sort()
+	return distances
 
 func _easy_walls_are_straight_and_far_apart() -> void:
 	for world_seed in SEEDS:

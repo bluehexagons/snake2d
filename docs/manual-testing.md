@@ -478,16 +478,20 @@ compare layouts with each other and do not predict a person's score.
 | --- | --- | --- |
 | None (Classic) | 37 | 0 |
 | Version 1.3.15 | 26 | 8 to 42 |
-| Easy | 28 to 29 | 18 to 21 |
-| Normal | 25 | 31 to 35 |
-| Hard | 22 | 38 to 53 |
-| Expert | 15 | 42 to 69 |
+| Easy | 29 | 19 to 21 |
+| Normal | 26 | 31 to 35 |
+| Hard | 22 | 38 to 48 |
+| Expert | 15 | 42 to 71 |
 
-- Over about 70 layouts with 70 rounds each, the average differed between
-  layouts by 4.6 meals (standard deviation) in 1.3.15 and by 2.2 on Normal.
-- In 1.3.15, 521 Ribbons seeds built only 36 different boards. Of 300 seeds on
-  each difficulty, Easy built 258 different boards and the others at least 293.
-- Generating a layout took 5 to 13 ms on average and 71 ms at most.
+- With 70 rounds on each of 41 to 77 layouts, the average differed between layouts
+  by 4.6 meals (standard deviation) in 1.3.15. It now differs by 0.7 on Easy, 1.0
+  on Normal, 1.4 on Hard and 1.8 on Expert.
+- In 1.3.15, 521 Ribbons seeds built only 36 different boards. Now 300 seeds on
+  each difficulty built 300 different boards.
+- A first version of the four difficulties repeated and mirrored its walls. In most
+  of its arrangements, 78% to 100% of walls had an identical one in the same
+  layout. In the final version none of 1,200 layouts repeats a wall.
+- Generating a layout took 6 to 14 ms on average and 93 ms at most.
 - All source suites, the composed-scene smoke, the Bash tooling tests and the
   packaged Web check passed. Captures of the menus, both pickers, the pause
   screen and rounds were reviewed at desktop and phone sizes.

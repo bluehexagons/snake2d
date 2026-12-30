@@ -16,7 +16,7 @@ remembers the difficulty you pick:
 
 - **Easy** has a few short, straight walls with plenty of space between them.
 - **Normal** adds more walls, some corners, and long walls with gaps to pass through.
-- **Hard** adds bigger shapes, such as steps and pockets, placed closer together.
+- **Hard** fills more of the board, with steps, pockets and long winding walls.
 - **Expert** builds rooms and halls joined by doorways.
 
 **Shuffle** through the previews, or type a seed from a friend. You get the same
