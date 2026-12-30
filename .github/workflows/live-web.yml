@@ -3,7 +3,7 @@ name: Check live Web builds
 # Plays the published builds after confirming they serve the released files.
 # The release workflow calls this for GitHub Pages. An itch.io upload waits for
 # approval outside GitHub, so run this by hand afterward or let the daily run
-# pick it up.
+# pick it up. That run gives a new upload three days before expecting it.
 on:
   workflow_call:
     inputs:
@@ -42,19 +42,43 @@ jobs:
       matrix:
         host: ${{ fromJSON(inputs.hosts || '["pages", "itch"]') }}
     env:
+      HOST: ${{ matrix.host }}
       PAGE_URL: ${{ matrix.host == 'itch' && 'https://bluehexagons.itch.io/a-simple-snake-game' || 'https://bluehexagons.github.io/snake2d/' }}
     steps:
     - uses: actions/checkout@v7
 
-    - name: Download the latest released Web archive
+    - name: Find the latest release
+      id: release
       env:
         GH_TOKEN: ${{ github.token }}
-      run: gh release download --pattern snake-web.zip --dir dist
+      run: |
+        read -r tag published < <(gh release view --json tagName,publishedAt --jq '"\(.tagName) \(.publishedAt)"')
+        echo "tag=$tag" >> "$GITHUB_OUTPUT"
+        age_days=$(( ($(date +%s) - $(date -d "$published" +%s)) / 86400 ))
+        if [[ "$GITHUB_EVENT_NAME" == schedule && "$HOST" == itch && $age_days -lt 3 ]]; then
+          echo "::notice::$tag is $age_days days old, so its itch.io upload may still be waiting for approval."
+          echo "waiting=true" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Get the released Web archive and the check that shipped with it
+      if: steps.release.outputs.waiting != 'true'
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ steps.release.outputs.tag }}
+      run: |
+        gh release download "$TAG" --pattern snake-web.zip --dir dist
+        # Menus change between releases, so newer steps may not fit this build.
+        git fetch --depth 1 origin tag "$TAG"
+        if git cat-file -e "$TAG:tests/web/check.mjs" 2>/dev/null; then
+          git checkout "$TAG" -- tests/web
+        fi
 
     - name: Install the browser driver
+      if: steps.release.outputs.waiting != 'true'
       run: npm ci --prefix tests/web
 
     - name: Play the live build
+      if: steps.release.outputs.waiting != 'true'
       env:
         SNAKE_WEB_EVIDENCE: ${{ runner.temp }}/web-evidence
         WAIT_SECONDS: ${{ inputs.wait-seconds || '0' }}

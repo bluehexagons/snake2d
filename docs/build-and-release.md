@@ -204,9 +204,11 @@ gh workflow run live-web.yml --field hosts='["itch"]'
 
 [`live-web.yml`](../.github/workflows/live-web.yml) downloads the Web archive
 from the latest release, compares it with the files the host serves and plays
-the live page. It also runs daily for both hosts. A daily failure for itch.io
-right after a release usually means that upload still needs approval. The first
-line of the failure says whether the files differ or the game did not work.
+the live page with the check that shipped in that release, since menus change
+between versions. It also runs daily for both hosts. The daily run skips itch.io
+until a release is three days old, which leaves time to approve the upload. A
+run you start by hand never skips it. The first line of a failure says whether
+the files differ or the game did not work.
 To check from a local machine:
 
 ```bash
