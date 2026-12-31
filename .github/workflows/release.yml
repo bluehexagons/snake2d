@@ -30,6 +30,8 @@ jobs:
         version: 4.8.0
         use-dotnet: false
         include-templates: true
+        # Releases run on tags, and a tag's cache is visible only to that tag.
+        cache: false
 
     - name: Source tests
       run: |
