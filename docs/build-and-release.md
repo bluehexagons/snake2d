@@ -206,7 +206,7 @@ that release, since menus and steps can change between versions. `--wait` gives
 Pages time to serve the new files after a deployment.
 
 `basaltwater.json` declares both checks to run once a day. To have them run and
-report failures, [name this repository on a Basaltwater machine](basaltwater.md#check-the-live-builds-every-day).
+report failures, [turn on live checks on a Basaltwater machine](basaltwater.md#check-the-live-builds-every-day).
 
 To check an older release, use `tests/web/check.mjs live URL ZIP` from its tag.
 Releases before 1.3.15 do not report their current screen to the page. The live

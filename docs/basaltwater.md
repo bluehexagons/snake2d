@@ -59,15 +59,15 @@ own browser embed. See the [Basaltwater publishing guide](https://github.com/blu
 `live_checks` in `basaltwater.json` declares a daily [live check](build-and-release.md#check-the-live-builds)
 of GitHub Pages and of itch.io. The itch.io check allows a new release three
 days to be approved. Choose a machine that stays on, such as an agent VM, and
-name this repository once from the computer that manages it:
+turn on its live checks once from the computer that manages it:
 
 ```bash
-basaltw patch AGENT_VM --live-checks https://github.com/bluehexagons/snake2d.git
+basaltw patch AGENT_VM --live-checks
 ```
 
-The option replaces that machine's list, so repeat it for every repository the
-machine should check. The machine needs Node and Chrome. Failures go to its
-notification targets. From a checkout there, run both checks now or read the
+This runs the checks of every project checked out there that belongs to its
+GitHub login. For a repository of another account, add `--live-checks GIT_URL`.
+The machine needs Node and Chrome. Failures go to its notification targets. From a checkout there, run both checks now or read the
 last scheduled results:
 
 ```bash
