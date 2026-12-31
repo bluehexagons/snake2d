@@ -54,6 +54,27 @@ credentials and upload approval stay in the panel. For a restricted testing
 track, configure a separate itch.io project in the panel so it can have its
 own browser embed. See the [Basaltwater publishing guide](https://github.com/bluehexagons/basaltwater/blob/main/docs/workstations/game-publishing.md#keep-publishing-mappings-in-the-repository).
 
+## Check the live builds every day
+
+`live_checks` in `basaltwater.json` declares a daily [live check](build-and-release.md#check-the-live-builds)
+of GitHub Pages and of itch.io. The itch.io check allows a new release three
+days to be approved. Choose a machine that stays on, such as an agent VM, and
+name this repository once from the computer that manages it:
+
+```bash
+basaltw patch AGENT_VM --live-checks https://github.com/bluehexagons/snake2d.git
+```
+
+The option replaces that machine's list, so repeat it for every repository the
+machine should check. The machine needs Node and Chrome. Failures go to its
+notification targets. From a checkout there, run both checks now or read the
+last scheduled results:
+
+```bash
+basaltw manifest live-checks
+basaltw manifest live-checks --scheduled
+```
+
 ## Refresh an existing Web preview
 
 The managed development build is a copied Godot export. After changing the

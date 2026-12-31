@@ -192,21 +192,23 @@ After the release is published, the workflow deploys the same Web archive to
 
 ### Check the live builds
 
-Run the live check locally after Pages deploys and after the itch.io upload is
-approved and finishes. Use the checkout for the release you are checking, since
-menus and playtest steps can change between versions. Set `tag` to that release
-tag to download its Web archive. The check compares the hosted files to the
-archive, then plays the live page in Chrome. `--wait` gives Pages time to serve
-the new files after a deployment.
+Run the live check after Pages deploys, and again after the itch.io upload is
+approved and finishes. It needs Node 22 or later and Chrome:
 
 ```bash
-tag=v1.3.15
-npm ci --prefix tests/web
-gh release download "$tag" --pattern snake-web.zip --dir dist --clobber
-node tests/web/check.mjs live https://bluehexagons.github.io/snake2d/ dist/snake-web.zip --wait 900
-node tests/web/check.mjs live https://bluehexagons.itch.io/a-simple-snake-game dist/snake-web.zip
+node tests/web/live.mjs pages --wait 900
+node tests/web/live.mjs itch
 ```
 
+It downloads the Web archive of the latest release, compares the hosted files to
+it, then plays the live page in Chrome. It uses the playtest that shipped with
+that release, since menus and steps can change between versions. `--wait` gives
+Pages time to serve the new files after a deployment.
+
+`basaltwater.json` declares both checks to run once a day. To have them run and
+report failures, [name this repository on a Basaltwater machine](basaltwater.md#check-the-live-builds-every-day).
+
+To check an older release, use `tests/web/check.mjs live URL ZIP` from its tag.
 Releases before 1.3.15 do not report their current screen to the page. The live
 check confirms that those start and draw the menu, and says so.
 

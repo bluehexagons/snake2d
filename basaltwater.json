@@ -18,6 +18,20 @@
       { "argv": ["./test.sh", "linux-export"] }
     ]
   },
+  "live_checks": {
+    "pages": {
+      "argv": ["node", "live.mjs", "pages", "--wait", "600"],
+      "directory": "tests/web",
+      "every": "1d",
+      "timeout": 1200
+    },
+    "itch": {
+      "argv": ["node", "live.mjs", "itch", "--allow-days", "3"],
+      "directory": "tests/web",
+      "every": "1d",
+      "timeout": 600
+    }
+  },
   "publishing": {
     "languages": { "source": "en", "supported": ["en"] }
   }
