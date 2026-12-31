@@ -183,8 +183,8 @@ Run:
 ./test.sh linux-export
 ```
 
-The same source checks run in CI before platform exports are built. The
-[repeatable Classic playtest](basaltwater.md#repeatable-classic-playtest) can
+The tagged release workflow runs the same source checks before building
+exports. The [repeatable Classic playtest](basaltwater.md#repeatable-classic-playtest) can
 also run with native rendering and retain captures of its stages. Read
 `ResponsiveUILayer` and `tests/ui_layout_test.gd` to see how menu coordinates
 compensate for viewport stretch while the board retains its scale. The layout

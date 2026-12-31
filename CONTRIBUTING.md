@@ -81,9 +81,9 @@ to keep source files and player saves out of qualification runs.
 To qualify an extracted Windows archive, use `test.ps1 windows-export
 -WindowsExportPath 'C:\release candidate\snake.exe'`. Relative paths resolve
 against the caller's location before the child moves into its empty directory.
-CI and release workflows run this check against the Linux-built Windows ZIP on
-a separate Windows runner without installing Godot. Release publication depends
-on that archive check and publishes the same retained build artifacts.
+The tagged release workflow runs this check against the Linux-built Windows ZIP
+on a Windows runner without installing Godot. It publishes the same archives
+that passed qualification.
 
 ## Matching export templates on Basaltwater systems
 

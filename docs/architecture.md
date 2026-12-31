@@ -442,7 +442,8 @@ pause, wall collision and retry. A native rendering run can retain milestone
 captures and assertion results. See the [Basaltwater playtest recipe](basaltwater.md#repeatable-classic-playtest).
 
 `tests/web/check.mjs` plays the packaged Web archive in Chrome before a release
-is published, then plays the live builds. See [building and releasing](build-and-release.md#play-the-web-archive).
+is published. Run the same script locally to check the live builds after
+deployment. See [building and releasing](build-and-release.md#check-the-live-builds).
 
 Run all source checks with `./test.sh source`. Each suite must print its explicit success marker as well as exit without errors; reaching the smoke scene frame limit is not success. Persistence tests and the composed scene use per-process disposable save paths, injected before configuration runs.
 

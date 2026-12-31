@@ -132,12 +132,3 @@ jobs:
     - name: Deploy GitHub Pages
       id: deployment
       uses: actions/deploy-pages@v5
-
-  # itch.io uploads wait for approval, so live-web.yml covers them separately.
-  live-pages:
-    needs: pages
-    uses: ./.github/workflows/live-web.yml
-    with:
-      hosts: '["pages"]'
-      # Pages can keep serving cached files for ten minutes after a deployment.
-      wait-seconds: '900'

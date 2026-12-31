@@ -56,7 +56,7 @@ On Linux with `zip` installed, run these commands from the same checkout:
 The last command writes `dist/snake-web.zip`, `dist/snake-windows.zip`, and
 `dist/snake-linux.zip`. Each archive contains the required game files and the
 game, font, and Godot licenses at its root. Use the exports from the current
-build. CI and the release workflow run the same packager, then start the
+build. The tagged release workflow runs the same packager, then starts the
 Windows archive on a separate Windows runner. Update the two upstream files in
 `licenses/` when changing the Godot version pin. They currently match the
 [Godot 4.8 source used for the export templates](https://github.com/godotengine/godot/tree/6b1d9928d).
@@ -125,7 +125,6 @@ startup, not controller, graphics or audio quality; use the
 
 For an extracted Windows ZIP, pass its executable explicitly:
 `test.ps1 windows-export -WindowsExportPath 'C:\release candidate\snake.exe'`.
-CI tests the Linux-built archive on Windows as well as building natively.
 
 Set `$env:GODOT_BIN = 'C:\path to Godot\Godot_v4.8-stable_win64_console.exe'`
 to choose a specific engine. Resolution honors that explicit selection first,
@@ -160,13 +159,13 @@ round. Tests that use saved data inject disposable paths. Bash and PowerShell
 share `tests/source-suites.txt` and require each suite to exit successfully and
 print its success marker.
 
-## GitHub Actions CI
+## Where checks run
 
-CI runs on pushes to `main` and when a maintainer with write access manually
-dispatches it from a trusted branch. Run the source suite locally for pull
-requests. Keep the repository's fork workflow policy set to require approval
-for all external contributors. GitHub evaluates pull request workflows from the
-proposed merge, so a fork can propose its own workflow triggers.
+Run development checks locally before submitting changes. GitHub Actions runs
+the build, package checks, and publication when a release tag is pushed. Keep
+the repository's fork workflow policy set to require approval for all external
+contributors. GitHub evaluates pull request workflows from the proposed merge,
+so a fork can propose its own workflow triggers.
 
 ## Releasing
 
@@ -187,32 +186,24 @@ runner extracts and starts the Windows archive without an installed editor, and
 a Linux runner [plays the Web archive](#play-the-web-archive) in Chrome. The
 tested archives are retained as one immutable build artifact. The publish job downloads and signs GitHub
 build provenance for those ZIPs, then attaches the same files to the release.
-CI uses the same flat archive layout and package checks.
 
 After the release is published, the workflow deploys the same Web archive to
-[GitHub Pages](https://bluehexagons.github.io/snake2d/). It finishes by checking
-that the live page serves the released files, then playing them there.
+[GitHub Pages](https://bluehexagons.github.io/snake2d/).
 
 ### Check the live builds
 
-itch.io uploads wait for your approval, so the release run cannot check them.
-After an upload finishes, run:
+Run the live check locally after Pages deploys and after the itch.io upload is
+approved and finishes. Use the checkout for the release you are checking, since
+menus and playtest steps can change between versions. Set `tag` to that release
+tag to download its Web archive. The check compares the hosted files to the
+archive, then plays the live page in Chrome. `--wait` gives Pages time to serve
+the new files after a deployment.
 
 ```bash
-gh workflow run live-web.yml --field hosts='["itch"]'
-```
-
-[`live-web.yml`](../.github/workflows/live-web.yml) downloads the Web archive
-from the latest release, compares it with the files the host serves and plays
-the live page with the check that shipped in that release, since menus change
-between versions. It also runs daily for both hosts. The daily run skips itch.io
-until a release is three days old, which leaves time to approve the upload. A
-run you start by hand never skips it. The first line of a failure says whether
-the files differ or the game did not work.
-To check from a local machine:
-
-```bash
-gh release download --pattern snake-web.zip --dir dist --clobber
+tag=v1.3.15
+npm ci --prefix tests/web
+gh release download "$tag" --pattern snake-web.zip --dir dist --clobber
+node tests/web/check.mjs live https://bluehexagons.github.io/snake2d/ dist/snake-web.zip --wait 900
 node tests/web/check.mjs live https://bluehexagons.itch.io/a-simple-snake-game dist/snake-web.zip
 ```
 
